@@ -2,7 +2,7 @@
 
 Experimental Kyuri-only version for *Getting to know your network theory: A simulation game*. Open `index.html` in a browser to play; the complete game is self-contained and works offline. This branch is `kyuri-sliders`. This local experiment has not replaced the public game.
 
-Start with nine depression symptoms at 92% intensity and six treatment coins. Get all nine to 10% or below together. The dynamics implement Park, Waldorp & Vasconcelos (2026), Equation 2, with `f(s) = s²`. The Ising engine and model selector have been removed.
+Start with nine depression symptoms at 92% intensity and six treatment coins. Get all nine to 10% or below together. The dynamics implement Park, Waldorp & Vasconcelos (2026), model with `f(s) = s`, matching causalnet’s built-in nonlinear update. The Ising engine and model selector have been removed.
 
 ## Intervention sliders
 
@@ -31,7 +31,7 @@ Undo costs one additional coin and restores the model, state, time, forecasts an
 
 ```text
 ds_i = s_i(1-s_i) [beta_i + alpha_ii*s_i
-       + (1 + delta_i*s_i²) sum_(j != i) alpha_ji*s_j] dt + sigma_i dW_i
+       + (1 + delta_i*s_i) sum_(j != i) alpha_ji*s_j] dt + sigma_i dW_i
 ```
 
 The 21 directed influences follow Appendix A4 (rows are sources, columns targets). Self-feedback starts at 0.30; boost is 9.50 (Table 3 base). Baseline β uses the normal-period values in Table 2. Numerical settings: reflected Euler–Maruyama, `dt = 0.02`, independent additive Gaussian noise `sigma = 0.10`, initial intensity `0.92`. These numerical settings, doses and rules are illustrative. No artificial decay or post-treatment clamping is imposed.
@@ -40,7 +40,7 @@ The 21 directed influences follow Appendix A4 (rows are sources, columns targets
 
 [causalnet](https://github.com/KyuriP/causalnet) generates directed networks from a skeleton, constrains orientations, summarizes feedback topology, specifies per-node parameters and simulates weighted directed networks. Its source-to-target matrix convention matches this game. See [network generation](https://github.com/KyuriP/causalnet/blob/main/R/generate_directed_networks.R), [parameters](https://github.com/KyuriP/causalnet/blob/main/R/specify_parameters.R) and [simulation](https://github.com/KyuriP/causalnet/blob/main/R/simulate_dynamics.R).
 
-**Equation difference:** the current built-in `nonlinear` model uses `1 + delta * s`; this game uses `1 + delta * s²`. A custom `model_fn` in `simulate_dynamics()` can reproduce the game’s equation. The equation choice must therefore accompany exported parameters. The package also supports linear and arbitrary custom updates, which this browser engine does not implement. R and JavaScript RNGs differ: identical integer seeds do not imply identical noisy paths.
+**Matching equations:** the game and causalnet’s built-in `nonlinear` model both use `1 + delta * s`. A custom R update is unnecessary for this model. The total drift remains nonlinear because it also contains `s*(1-s)` and interactions between nodes. Matching the equations makes dedicated model transfer simpler; exported parameters still need an explicit equation identifier and numerical settings. The package also supports linear and arbitrary custom updates, which this browser engine does not implement. R and JavaScript RNGs differ: identical integer seeds do not imply identical noisy paths.
 
 Recommended implementation:
 
@@ -49,7 +49,7 @@ Recommended implementation:
 3. Add a validated configuration loader, variable node count and automatic layout. The current engine and display assume nine specific symptoms. These import/layout features have **not** been implemented in this experiment.
 4. Check deterministic trajectories against causalnet, then compare distributions for noisy runs. Arbitrary R custom functions require a separate browser implementation or an R backend; data export alone cannot transfer their behavior.
 
-**Evidence checked 2026-12-10:** `simulate_dynamics.R` blob `6512512bfc57073043e747559be6e98460525f4f`. A custom squared update, zero noise, the current weighted nine-node network and 1,000 steps (`dt=.02`, 20 time units) matched this JavaScript engine with maximum absolute error `1.46e-13`. The package default gave materially different trajectories. A three-node skeleton generated eight one-direction-per-edge variants, and a weighted variant simulated successfully. The evaluation ran upstream R function sources directly; the full package was not installed. This establishes compatibility for the tested deterministic fixture, not every package configuration.
+**Evidence checked 2026-12-10:** `simulate_dynamics.R` blob `6512512bfc57073043e747559be6e98460525f4f`. The built-in `nonlinear` update with zero noise, the current weighted nine-node network and 1,000 steps (`dt=.02`, 20 time units) matched this JavaScript engine with maximum absolute error `4.31e-12`. No custom R update was used. A three-node skeleton generated eight one-direction-per-edge variants, and a weighted variant simulated successfully. The evaluation ran upstream R function sources directly; the full package was not installed. This establishes compatibility for the tested deterministic fixture, not every package configuration. The opening state still has reinforcing drift. A verified three-coin winning strategy is: lower Worthlessness’s baseline drive by 1.50, lower Low mood’s baseline drive by 1.50, then remove the Fatigue → Sleep problems arrow. Each move is followed by the normal response window.
 
 ## Source and verification
 

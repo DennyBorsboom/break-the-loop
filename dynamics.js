@@ -1,9 +1,9 @@
 (function (root) {
   'use strict';
 
-  // Park, Waldorp & Vasconcelos (2026), Eq. 2, Table 2 (normal),
-  // Table 3 (base), and Appendix A4. Matrix rows are SOURCES, columns TARGETS.
-  // Independently implemented from the published equations, not the R source.
+  // Park model with f(s) = s, matching causalnet's built-in nonlinear update.
+  // Parameters: Table 2 (normal), Table 3 (base), and Appendix A4.
+  // Matrix rows are SOURCES, columns TARGETS. Independent browser implementation.
   const N = 9;
   const paperOrder = ['interest', 'mood', 'sleep', 'fatigue', 'appetite', 'worthlessness', 'concentration', 'psychomotor', 'death'];
   const gameOrder = ['mood', 'interest', 'sleep', 'fatigue', 'concentration', 'worthlessness', 'psychomotor', 'appetite', 'death'];
@@ -54,7 +54,7 @@
     const incoming = Array(N).fill(0);
     for (const edge of model.edges) if (!edge.removed) incoming[edge.b] += edge.weight * state[edge.a];
     return state.map((s, i) => s * (1 - s) *
-      (model.thresholds[i] + model.self[i] * s + incoming[i] * (1 + model.boost[i] * s * s)));
+      (model.thresholds[i] + model.self[i] * s + incoming[i] * (1 + model.boost[i] * s)));
   }
   // Explicit RNG state makes pause, forecast, and paid undo independent of
   // browser frame timing. Box-Muller generates independent Gaussian pairs.

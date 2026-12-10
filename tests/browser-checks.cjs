@@ -119,7 +119,7 @@ const { chromium } = require('playwright');
     await done(r);
 
     const win = await open();
-    for (const [type, target, amount] of [['edge', 3, 1], ['edge', 11, 1], ['node', 3, .25]]) {
+    for (const [type, target, amount] of [['field', 5, 1.5], ['field', 0, 1.5], ['edge', 11, 1]]) {
       await select(win, type, target); await strength(win, type, amount);
       await win.locator('#apply').click(); await done(win);
     }

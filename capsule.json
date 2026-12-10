@@ -39,5 +39,5 @@
   "creator": "Denny Borsboom",
   "institution": "University of Amsterdam",
   "license": "CC-BY-4.0",
-  "notes": "Kyuri-only experimental version. Park, Waldorp & Vasconcelos (2026), Equation 2 with f(s)=s\u00b2. Four independent strength sliders: one-time node reduction 0\u20131 (floor 0.10), field decrement 0\u20131.5, self-feedback and directed edge reductions 0\u2013100% of current strength. Every intervention costs 1 coin; zero magnitude is disabled. Parameters last for the round. Six coins; forecasts and undo cost 1 each. Forecast cache includes strength. Reflected Euler\u2013Maruyama, dt=.02, sigma=.10, initial=.92, response=20, free watch=10, forecast=40 with 256 paths. Illustrative game settings."
+  "notes": "Kyuri-only experimental version. Park, Waldorp & Vasconcelos (2026), model with f(s)=s, matching causalnet\u2019s built-in nonlinear update. Four independent strength sliders: one-time node reduction 0\u20131 (floor 0.10), field decrement 0\u20131.5, self-feedback and directed edge reductions 0\u2013100% of current strength. Every intervention costs 1 coin; zero magnitude is disabled. Parameters last for the round. Six coins; forecasts and undo cost 1 each. Forecast cache includes strength. Reflected Euler\u2013Maruyama, dt=.02, sigma=.10, initial=.92, response=20, free watch=10, forecast=40 with 256 paths. Illustrative game settings."
 }

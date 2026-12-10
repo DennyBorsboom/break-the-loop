@@ -9,9 +9,9 @@ const appetiteToEnergy = model.edges.find(e => e.a === 7 && e.b === 3);
 assert.equal(appetiteToEnergy.weight, .17);
 assert.ok(!model.edges.some(e => e.a === 3 && e.b === 7), 'Do not symmetrize the mechanistic network.');
 assert.deepEqual(model.thresholds, [-1.02, -1.37, -.93, -1.19, -.88, -.61, -1.30, -.96, -2.30]);
-// Independent hand calculation of Equation 1: fatigue .4, sleep .8.
+// Hand calculation with f(s)=s: fatigue .4, sleep .8, incoming .22*.8.
 const fixture = Array(9).fill(0); fixture[3] = .4; fixture[2] = .8;
-close(D.drift(model, fixture)[3], -.1503552);
+close(D.drift(model, fixture)[3], -.054048);
 assert.ok(D.drift(model, Array(9).fill(0)).every(x => x === 0));
 assert.ok(D.drift(model, D.initialState()).every(x => x > 0), 'Opening configuration has reinforcing drift.');
 for (const [x, y] of [[-.3, .3], [1.3, .7], [-4.3, .3], [6.7, .7], [1, 1], [0, 0]]) close(D.reflect(x), y);
@@ -79,9 +79,9 @@ assert.ok(Math.max(...coarse.map((x, i) => Math.abs(x - fine[i]))) < .002);
 // Real, unmocked all-green solution within the six-coin opening budget.
 const pathModel = D.createModel(), rng = D.randomGenerator();
 let pathState = D.initialState();
-for (const [type, target] of [['edge', 3], ['edge', 11], ['node', 3]]) {
+for (const [type, target, magnitude] of [['field', 5, 1.5], ['field', 0, 1.5], ['edge', 11, 1]]) {
   if (type === 'node') assert.ok(D.isOn(pathState, target), 'Winning examples must use a target eligible in the game.');
-  pathState = D.intervene(pathModel, pathState, type, target, type === 'edge' ? 1 : .25);
+  pathState = D.intervene(pathModel, pathState, type, target, magnitude);
   pathState = D.trajectory(pathModel, pathState, rng, 20, true).state;
 }
 assert.ok(D.isWon(pathState));
@@ -115,4 +115,4 @@ const smallTip = D.forecast(model, state, 'field', 5, 16, .05);
 const largeTip = D.forecast(model, state, 'field', 5, 16, 1.5);
 assert.ok(largeTip.projectedMean < smallTip.projectedMean);
 assert.equal(JSON.stringify(model), original);
-console.log('Continuous-model checks passed: published drift, reflection, variable doses, partial directed edges, parameter isolation, reproducible forecasts, RNG restoration, ODE convergence and an all-green path.');
+console.log('Continuous-model checks passed: causalnet drift, reflection, variable doses, partial directed edges, parameter isolation, reproducible forecasts, RNG restoration, ODE convergence and an all-green path.');
