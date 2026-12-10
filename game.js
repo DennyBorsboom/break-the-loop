@@ -1,15 +1,15 @@
 (function () {
   'use strict';
-  const I = window.LoopModel;
+  const presentation = window.LoopSymptoms;
   const D = window.LoopDynamics;
-  let modelMode = window.location.hash === '#dynamics' ? 'dynamics' : 'ising';
-  let M = modelMode === 'dynamics' ? D : I;
-  const continuous = () => modelMode === 'dynamics';
   const $ = id => document.getElementById(id);
   const svgNS = 'http://www.w3.org/2000/svg';
   const budget = 6;
-  const isingTreatmentCosts = Object.freeze({ node: 1, self: 1, edge: 3, field: 2 });
-  const treatmentCost = actionType => continuous() ? 1 : isingTreatmentCosts[actionType];
+  const treatmentCost = () => 1;
+  // Each slider retains its setting when switching intervention types.
+  const magnitudes = { node: .25, self: .50, field: .25, edge: .25 };
+  const magnitudeLabel = (actionType, amount) => actionType === 'field' ? `β −${amount.toFixed(2)}` : actionType === 'node' ? `${Math.round(amount * 100)} percentage points` : `${Math.round(amount * 100)}% of current strength`;
+  const coefficient = value => value.toFixed(4).replace(/0+$/, '').replace(/\.$/, '.0');
   const forecastCost = 1;
   const undoCost = 1;
   const seed = 271828;
@@ -17,10 +17,10 @@
   const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, reducedMotion ? 450 : milliseconds));
   const percent = p => `${Math.round(p * 100)}%`;
   const initialMessages = {
-    node: 'Click an active symptom. Switching it off gives the system a push, but does not change its connections.',
-    edge: 'Click a connection between two symptoms. Removing it breaks this direct influence in both directions for the rest of the round.',
-    field: 'Click any symptom. Lowering its activation parameter makes it less likely to turn on for the rest of the round.',
-    self: 'Choose a symptom or its loop. Lower self-feedback from 0.30 to 0.10 for this round.'
+    node: 'Choose a symptom above 10%. Set the one-time intensity reduction with its slider.',
+    edge: 'Choose a directed arrow. Set how much of its current strength to remove for the round.',
+    field: 'Choose a symptom. Set how far to lower its baseline drive β for the round.',
+    self: 'Choose a symptom or its loop. Set how much of its current self-feedback to remove for the round.'
   };
 
   let model, state, random, history, ledger, purchased, treatmentVersion;
@@ -63,19 +63,19 @@
     if (actionType === 'wait') return 'Model time';
     if (actionType === 'edge') {
       const e = model.edges[actionTarget];
-      return `${I.symptoms[e.a].short} ${continuous() ? '→' : '↔'} ${I.symptoms[e.b].short}`;
+      return `${presentation.symptoms[e.a].short} → ${presentation.symptoms[e.b].short}`;
     }
-    return I.symptoms[actionTarget].short;
+    return presentation.symptoms[actionTarget].short;
   }
-  function cacheKey() { return `${treatmentVersion}:${type}:${target}`; }
+  function cacheKey() { return `${treatmentVersion}:${type}:${target}:${magnitudes[type]}`; }
   function validTarget() {
-    if (target === null) return false;
-    if (type === 'node') return M.isOn(state, target);
-    if (type === 'self') return continuous() && model.self[target] > .10;
+    if (target === null || magnitudes[type] <= 0) return false;
+    if (type === 'node') return D.isOn(state, target);
+    if (type === 'self') return model.self[target] > 0;
     if (type === 'edge') return !model.edges[target].removed;
     return true;
   }
-  function isWon() { return continuous() ? D.isWon(state) : state === 0; }
+  function isWon() { return D.isWon(state); }
   function coinsSpent() { return ledger.reduce((sum, entry) => sum + entry.cost, 0); }
   function coinsRemaining() { return budget - coinsSpent(); }
   function coinLabel(amount) { return `${amount} ${amount === 1 ? 'coin' : 'coins'}`; }
@@ -103,9 +103,9 @@
   function drawNetwork(previousState = state, interventionTarget = null) {
     const svg = $('network');
     svg.replaceChildren();
-    svg.dataset.state = continuous() ? JSON.stringify(state) : state;
+    svg.dataset.state = JSON.stringify(state);
     svg.classList.toggle('edge-mode', type === 'edge');
-    if (continuous()) {
+    {
       const defs = svgElement('defs', {});
       const marker = svgElement('marker', { id: 'influence-arrow', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto', markerUnits: 'userSpaceOnUse' });
       marker.append(svgElement('path', { d: 'M0 0L10 5L0 10Z', fill: '#587b8e' }));
@@ -115,10 +115,10 @@
     }
     const edgesGroup = svgElement('g', { 'aria-label': 'Symptom connections' });
     model.edges.forEach((edge, index) => {
-      const a = I.symptoms[edge.a], b = I.symptoms[edge.b];
+      const a = presentation.symptoms[edge.a], b = presentation.symptoms[edge.b];
       let coords = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
-      const shape = continuous() ? 'path' : 'line';
-      if (continuous()) {
+      const shape = 'path';
+      {
         const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
         const ux = dx / length, uy = dy / length;
         const bend = model.edges.some(e => e.a === edge.b && e.b === edge.a) ? 22 : 0;
@@ -126,17 +126,18 @@
         const startLength = Math.hypot(cx - a.x, cy - a.y), endLength = Math.hypot(b.x - cx, b.y - cy);
         coords = { d: routedInfluence(edge, a, b) || `M${a.x + (cx - a.x) / startLength * 35},${a.y + (cy - a.y) / startLength * 35} Q${cx},${cy} ${b.x - (b.x - cx) / endLength * 38},${b.y - (b.y - cy) / endLength * 38}` };
       }
-      const active = M.isOn(state, edge.a) && M.isOn(state, edge.b);
+      const active = D.isOn(state, edge.a) && D.isOn(state, edge.b);
       const line = svgElement(shape, { ...coords,
         class: `edge-visible${active ? ' edge-active' : ''}${edge.removed ? ' edge-removed' : ''}${type === 'edge' && target === index ? ' edge-selected' : ''}`,
-        'stroke-width': continuous() ? 1.5 + edge.weight * 5 : 1.6 + edge.weight * 1.2,
-        'data-connection': `${edge.a}:${edge.b}`,
-        ...(continuous() && !edge.removed ? { 'marker-end': 'url(#influence-arrow)' } : {}) });
+        'stroke-width': 1.5 + edge.weight * 5,
+        'data-connection': `${edge.a}:${edge.b}`, 'data-weight': edge.weight,
+        'aria-label': `${a.short} to ${b.short}, strength ${coefficient(edge.weight)}`,
+        ...(!edge.removed ? { 'marker-end': 'url(#influence-arrow)' } : {}) });
       edgesGroup.append(line);
-      if (turnAnimation?.stage === 'applied' && turnAnimation.type === 'edge' && turnAnimation.target === index) {
+      if (turnAnimation?.stage === 'applied' && turnAnimation.type === 'edge' && turnAnimation.target === index && edge.removed) {
         const removal = svgElement(shape, { ...coords, class: 'edge-removal', 'stroke-width': 5 });
         edgesGroup.append(removal);
-        const point = continuous() ? line.getPointAtLength(line.getTotalLength() / 2) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const point = line.getPointAtLength(line.getTotalLength() / 2);
         const cut = svgElement('g', { transform: `translate(${point.x},${point.y})`, class: 'edge-cut', 'aria-hidden': 'true' });
         cut.append(svgElement('circle', { r: 18 }));
         const symbol = svgElement('text', { x: 0, y: 1 });
@@ -146,7 +147,7 @@
       }
       if (!edge.removed && type === 'edge') {
         const hit = svgElement(shape, { ...coords, class: 'edge-hit', tabindex: '0', role: 'button',
-          'aria-label': continuous() ? `Remove arrow: ${a.short} to ${b.short}` : `Remove connection: ${a.short} and ${b.short}`, 'aria-pressed': target === index,
+          'aria-label': `Weaken arrow: ${a.short} to ${b.short}, weight ${coefficient(edge.weight)}`, 'aria-pressed': target === index,
           'data-edge': index });
         activateWithKeyboard(hit, () => selectTarget(index));
         hit.addEventListener('pointerenter', () => line.classList.add('edge-hover'));
@@ -155,20 +156,20 @@
       }
     });
     svg.append(edgesGroup);
-    if (continuous()) {
+    {
       const loops = svgElement('g', { 'aria-label': 'Self-feedback loops' });
       // Use the free side of each existing node; its position is unchanged.
       const angles = [-145, 0, -155, 165, -90, 0, 0, 180, 180];
-      I.symptoms.forEach((symptom, index) => {
+      presentation.symptoms.forEach((symptom, index) => {
         const angle = angles[index] * Math.PI / 180;
         const point = (radius, offset) => [symptom.x + Math.cos(angle + offset) * radius, symptom.y + Math.sin(angle + offset) * radius];
         const start = point(40, -.46), first = point(88, -.78), second = point(88, .78), end = point(40, .46);
         const selected = type === 'self' && target === index;
-        const loop = svgElement('g', { class: `self-loop${model.self[index] <= .10 ? ' self-loop-lowered' : ''}${selected ? ' self-loop-selected' : ''}`,
-          'data-self-loop': index, 'data-weight': model.self[index].toFixed(2), tabindex: '0', role: 'button',
-          'aria-label': `${symptom.short}: self-feedback ${model.self[index].toFixed(2)}.${model.self[index] <= .10 ? ' Already lowered.' : ' Lower to 0.10 for 1 coin.'}`, 'aria-pressed': selected });
+        const loop = svgElement('g', { class: `self-loop${model.self[index] < .30 ? ' self-loop-lowered' : ''}${selected ? ' self-loop-selected' : ''}`,
+          'data-self-loop': index, 'data-weight': coefficient(model.self[index]), tabindex: '0', role: 'button',
+          'aria-label': `${symptom.short}: self-feedback ${coefficient(model.self[index])}. Select to tune its reduction.`, 'aria-pressed': selected });
         const title = svgElement('title', {});
-        title.textContent = `${symptom.short} · Self-feedback αᵢᵢ = ${model.self[index].toFixed(2)}${model.self[index] <= .10 ? ' · Already lowered' : ' · Lower to 0.10 for 1 coin'}`;
+        title.textContent = `${symptom.short} · Self-feedback αᵢᵢ = ${coefficient(model.self[index])} · Select to tune its reduction`;
         loop.append(title);
         const geometry = { d: `M${start.join(',')} C${first.join(',')} ${second.join(',')} ${end.join(',')}` };
         loop.append(svgElement('path', { ...geometry, class: 'self-loop-path', 'marker-end': 'url(#self-loop-arrow)' }));
@@ -182,12 +183,12 @@
       svg.append(loops);
     }
     const nodesGroup = svgElement('g', { 'aria-label': 'Nine depression symptoms' });
-    I.symptoms.forEach((symptom, index) => {
-      const on = M.isOn(state, index);
-      const changed = on !== M.isOn(previousState, index);
+    presentation.symptoms.forEach((symptom, index) => {
+      const on = D.isOn(state, index);
+      const changed = on !== D.isOn(previousState, index);
       const affected = turnAnimation && turnAnimation.type !== 'edge' && turnAnimation.target === index;
       const applied = affected && turnAnimation.stage === 'applied';
-      const reactivated = affected && turnAnimation.type === 'node' && !applied && (continuous() ? state[index] > turnAnimation.appliedLevel + .005 : on);
+      const reactivated = affected && turnAnimation.type === 'node' && !applied && state[index] > turnAnimation.appliedLevel + .005;
       const node = svgElement('g', { transform: `translate(${symptom.x},${symptom.y})`,
         class: `network-node${on ? '' : ' inactive'}${type !== 'edge' && target === index ? ' selected' : ''}${changed ? ' changed' : ''}${interventionTarget === index ? ' intervened' : ''}${applied ? (turnAnimation.type === 'node' ? ' node-intervention' : ' field-intervention') : ''}${reactivated ? ' reactivated' : ''}`,
         tabindex: type === 'edge' ? '-1' : '0', role: 'button', 'aria-label': `${symptom.name}: ${on ? 'active' : 'inactive'}${model.fieldDoses[index] ? `, ${model.fieldDoses[index]} field shifts` : ''}`,
@@ -218,7 +219,7 @@
         const callout = svgElement('g', { class: `action-callout${reactivated ? ' reactivation-callout' : ''}`, 'aria-hidden': 'true' });
         callout.append(svgElement('rect', { x: -75, y: -69, width: 150, height: 25, rx: 12.5 }));
         const text = svgElement('text', { x: 0, y: -56 });
-        text.textContent = applied ? (turnAnimation.type === 'node' ? continuous() ? `${percent(turnAnimation.beforeLevel)} → ${percent(turnAnimation.appliedLevel)}` : '✓ SWITCHED OFF' : turnAnimation.type === 'self' ? '↻ SELF-FEEDBACK 0.10' : '↓ FIELD LOWERED') : reactivated ? continuous() ? '↑ RISING AGAIN' : '↻ REACTIVATED' : continuous() ? 'STILL REDUCED' : 'STILL INACTIVE';
+        text.textContent = applied ? (turnAnimation.type === 'node' ? `${percent(turnAnimation.beforeLevel)} → ${percent(turnAnimation.appliedLevel)}` : turnAnimation.type === 'self' ? '↻ FEEDBACK LOWERED' : '↓ FIELD LOWERED') : reactivated ? '↑ RISING AGAIN' : 'STILL REDUCED';
         callout.append(text);
         node.append(callout);
       }
@@ -226,7 +227,7 @@
       nodesGroup.append(node);
     });
     svg.append(nodesGroup);
-    if (continuous()) updateDynamicVisuals();
+    updateDynamicVisuals();
   }
 
   function levelColour(level) {
@@ -244,8 +245,8 @@
       const index = Number(node.dataset.node), level = state[index], green = !D.isOn(state, index);
       node.classList.toggle('inactive', green);
       node.dataset.level = level.toFixed(6);
-      node.setAttribute('aria-label', `${I.symptoms[index].name}: ${(level * 100).toFixed(1)}% intensity${green ? ', green' : ''}${model.fieldDoses[index] ? `, ${model.fieldDoses[index]} field shifts` : ''}`);
-      node.querySelector('title').textContent = `${I.symptoms[index].name} · ${(level * 100).toFixed(1)}% · ${green ? 'Green' : drift[index] < -.002 ? 'Fading' : drift[index] > .002 ? 'Rising' : 'Steady'}`;
+      node.setAttribute('aria-label', `${presentation.symptoms[index].name}: ${(level * 100).toFixed(1)}% intensity${green ? ', green' : ''}${model.fieldDoses[index] ? `, ${model.fieldDoses[index]} field shifts` : ''}`);
+      node.querySelector('title').textContent = `${presentation.symptoms[index].name} · ${(level * 100).toFixed(1)}% · ${green ? 'Green' : drift[index] < -.002 ? 'Fading' : drift[index] > .002 ? 'Rising' : 'Steady'}`;
       node.querySelector('.node-body').style.fill = levelColour(level);
       const rounded = Math.round(level * 100);
       node.querySelector('.node-symbol').textContent = !green && rounded === 10 ? '>10%' : `${rounded}%`;
@@ -262,7 +263,6 @@
   }
 
   function renderTime() {
-    if (!continuous()) return;
     const running = phase === 'busy' && turnAnimation?.stage === 'response';
     $('model-time').textContent = `t = ${modelTime.toFixed(1)}`;
     $('time-status').textContent = phase === 'won' ? 'All green · clock stopped' : phase === 'exhausted' ? 'Round complete' : running ? animationPaused ? 'Paused · resume to continue' : 'Time is passing' : phase === 'busy' ? 'Move applied · time paused' : 'Paused · choose a move';
@@ -279,27 +279,14 @@
   }
 
   function renderModelChoice() {
-    const dynamic = continuous();
-    document.body.classList.toggle('continuous-model', dynamic);
-    document.querySelectorAll('[data-model]').forEach(button => {
-      button.setAttribute('aria-pressed', String(button.dataset.model === modelMode));
-      button.disabled = phase === 'busy';
-    });
-    document.querySelector('[data-type="self"]').hidden = !dynamic;
-    $('model-summary').textContent = dynamic ? 'Park, Waldorp & Vasconcelos · Gradual change, self feedback and directed influences.' : 'Symptoms switch on or off. Chance shapes the response.';
-    $('time-panel').hidden = !dynamic;
-    $('binary-key').hidden = dynamic;
-    $('continuous-key').hidden = !dynamic;
-    $('activity-label').textContent = dynamic ? 'SYMPTOMS ABOVE 10%' : 'ACTIVE SYMPTOMS';
-    $('activity-goal').textContent = dynamic ? 'All nine at 10% or below to win.' : 'Switch off every symptom to win.';
-    $('budget-costs').textContent = dynamic ? 'Every intervention costs 1 coin.' : 'Node: 1 · field: 2 · edge: 3 coins.';
-    $('timing-note').textContent = dynamic ? 'Watch up to 20 model-time units after treatment. All nine at ≤ 10% ends the round.' : 'The network responds for up to two sweeps. All nine green ends the round.';
-    document.querySelector('[data-type="field"] .intervention-copy > span').textContent = dynamic ? `Lower baseline drive β by ${D.settings.fieldDose.toFixed(2)} for this round.` : 'Make a symptom less likely to activate.';
-    document.querySelector('[data-type="node"] .intervention-copy > strong').firstChild.textContent = dynamic ? 'Reduce symptom intensity ' : 'Switch off a node ';
-    document.querySelector('[data-type="node"] .intervention-copy > span').textContent = dynamic ? 'Lower by 25 percentage points, stopping at 10%.' : 'A one-time push. It can turn back on.';
-    document.querySelector('.node-icon path').setAttribute('d', dynamic ? 'M4 5v14M10 9v10M16 13v6M3 19h18' : 'M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0');
-    document.querySelector('[data-type="edge"] .intervention-copy > span').textContent = dynamic ? 'Remove one influence between symptoms.' : 'Break one connection for this round.';
-    document.querySelector('.edge-icon').textContent = dynamic ? '→' : '↔';
+    document.body.classList.add('continuous-model');
+    $('model-summary').textContent = 'Park, Waldorp & Vasconcelos · Continuous symptom dynamics, self-feedback and directed influences.';
+    $('time-panel').hidden = false;
+    $('continuous-key').hidden = false;
+    $('activity-label').textContent = 'SYMPTOMS ABOVE 10%';
+    $('activity-goal').textContent = 'All nine at 10% or below to win.';
+    $('budget-costs').textContent = 'Every intervention costs 1 coin, at any strength.';
+    $('timing-note').textContent = 'Watch up to 20 model-time units after treatment. All nine at ≤ 10% ends the round.';
   }
 
   function renderStats() {
@@ -310,16 +297,16 @@
     coins.replaceChildren();
     coins.setAttribute('aria-label', `${remaining} coins remaining`);
     for (let i = 0; i < budget; i++) coins.append(element('span', `coin${i >= remaining ? ' spent' : ''}`));
-    const count = M.activeCount(state);
+    const count = D.activeCount(state);
     $('active-count').replaceChildren(document.createTextNode(String(count)), element('span', 'metric-muted', ' / 9'));
     $('state-tag').textContent = count === 0 ? 'All green' : count <= 2 ? 'Almost there' : count <= 5 ? 'Changing' : 'High activity';
     $('state-tag').classList.toggle('low', count <= 2);
-    const green = M.N - count;
-    $('recovery-count').replaceChildren(document.createTextNode(String(green)), element('span', 'metric-muted', ` / ${M.N}`));
-    $('recovery-fill').style.width = `${green / M.N * 100}%`;
+    const green = D.N - count;
+    $('recovery-count').replaceChildren(document.createTextNode(String(green)), element('span', 'metric-muted', ` / ${D.N}`));
+    $('recovery-fill').style.width = `${green / D.N * 100}%`;
     document.querySelector('.outlook-track').setAttribute('aria-valuenow', String(green));
     $('move-count').textContent = `${spent} ${spent === 1 ? 'coin' : 'coins'} spent`;
-    $('network-badge').textContent = phase === 'busy' ? (turnAnimation?.stage === 'applied' ? 'MOVE APPLIED' : continuous() ? animationPaused ? 'TIME PAUSED' : 'NETWORK EVOLVING' : `RESPONSE · ${turnAnimation?.sweep || 1} / 2`) : phase === 'won' ? 'LOOP BROKEN' : phase === 'exhausted' ? 'ROUND COMPLETE' : 'YOUR MOVE';
+    $('network-badge').textContent = phase === 'busy' ? (turnAnimation?.stage === 'applied' ? 'MOVE APPLIED' : animationPaused ? 'TIME PAUSED' : 'NETWORK EVOLVING') : phase === 'won' ? 'LOOP BROKEN' : phase === 'exhausted' ? 'ROUND COMPLETE' : 'YOUR MOVE';
     document.body.classList.toggle('busy', phase === 'busy');
     $('restart').disabled = phase === 'busy';
     $('undo').disabled = !history.length || phase === 'busy' || remaining < undoCost;
@@ -330,20 +317,18 @@
   function renderForecast() {
     const area = $('forecast-result');
     const cached = validTarget() ? purchased.get(cacheKey()) : undefined;
-    area.replaceChildren();
-    area.hidden = !cached;
+    area.replaceChildren(); area.hidden = !cached;
     if (!cached) return;
-    area.append(element('p', 'forecast-title', 'YOUR PURCHASED FORECAST'));
+    area.append(element('p', 'forecast-title', `FORECAST · ${magnitudeLabel(type, magnitudes[type])}`));
     const comparison = element('div', 'forecast-comparison');
     for (const [label, probability] of [['Without this move', cached.baseline], ['With this move', cached.projected]]) {
       const column = element('div');
       column.append(element('strong', '', percent(probability)), element('span', '', label));
       comparison.append(column);
     }
-    if (continuous()) {
-      const levels = element('p', 'forecast-levels', `Expected average intensity: ${percent(cached.baselineMean)} → ${percent(cached.projectedMean)} with this move.`);
-      area.append(comparison, levels, element('p', '', `Estimated chance of all nine intensities being ≤ 10% at t + ${D.settings.forecastTime}. ${cached.paths} simulated paths per scenario; approximate, not a promise. Zero means no successes in this sample. Treatment costs ${coinLabel(treatmentCost(type))}.`));
-    } else area.append(comparison, element('p', '', `Chance of all nine nodes being green after six sweeps. A probability, not a promise. Applying this treatment costs ${coinLabel(treatmentCost(type))}.`));
+    area.append(comparison,
+      element('p', 'forecast-levels', `Expected average intensity: ${percent(cached.baselineMean)} → ${percent(cached.projectedMean)} with this move.`),
+      element('p', '', `Estimated all-green probability at t + ${D.settings.forecastTime}, using ${cached.paths} simulated paths per scenario. This forecast applies to the selected strength. Zero successes does not prove impossibility.`));
   }
 
   function renderSelection() {
@@ -351,96 +336,83 @@
       const selected = button.dataset.type === type;
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-pressed', String(selected));
-      button.disabled = phase === 'busy' || phase === 'won';
-      button.querySelector('.intervention-price').textContent = coinLabel(treatmentCost(button.dataset.type));
+      button.disabled = phase !== 'playing';
     });
-    const price = treatmentCost(type);
-    const remaining = coinsRemaining();
-    $('treatment-cost').textContent = String(price);
+    document.querySelectorAll('[data-magnitude]').forEach(slider => {
+      const actionType = slider.dataset.magnitude;
+      slider.disabled = phase !== 'playing';
+      $('magnitude-' + actionType + '-value').textContent = magnitudeLabel(actionType, magnitudes[actionType]);
+      slider.setAttribute('aria-valuetext', magnitudeLabel(actionType, magnitudes[actionType]));
+    });
+    const amount = magnitudes[type], remaining = coinsRemaining();
     const hasTarget = target !== null;
-    $('target-kicker').textContent = hasTarget ? (type === 'edge' ? 'SELECTED CONNECTION' : 'SELECTED SYMPTOM') : (type === 'edge' ? 'SELECT A CONNECTION' : 'SELECT A SYMPTOM');
+    $('target-kicker').textContent = type === 'edge' ? 'SELECTED CONNECTION' : 'SELECTED SYMPTOM';
     $('target-name').textContent = hasTarget ? targetName(type, target) : 'Where will you intervene?';
-    let description = initialMessages[type];
-    if (continuous()) description = type === 'node' ? 'Choose a symptom above 10%. Reduce its intensity by 25 percentage points, with a floor of 10%, then watch it evolve.' : type === 'edge' ? 'Choose an arrow between symptoms. Remove only that direction of influence for this round.' : type === 'self' ? initialMessages.self : 'Choose a symptom. Lower its baseline activation drive β for this round.';
-    let detail = '';
+    let description = initialMessages[type], detail = '';
     if (hasTarget) {
       if (type === 'node') {
-        description = M.isOn(state, target) ? continuous() ? `Current intensity: ${(state[target] * 100).toFixed(1)}%. Reduce it by 25 percentage points, stopping at 10%. This is a one-time push; intensity remains free to rise or fade as time passes.` : 'Switch this symptom off once. It will be free to reactivate when the network evolves.' : continuous() ? 'This symptom is already in the green band (≤ 10%). Choose a higher-intensity symptom or try another intervention.' : 'This symptom is already inactive. Choose an active symptom to switch off, or try a field intervention.';
-        detail = `One-time state change · ${coinLabel(price)}`;
+        const after = D.intervene(D.cloneModel(model), state, type, target, amount)[target];
+        description = D.isOn(state, target) ? `Intensity: ${percent(state[target])} → ${percent(after)}. Reduce by up to ${Math.round(amount * 100)} percentage points, stopping at 10%. This changes its state once; it can rise or fade again.` : 'This symptom is already green (≤ 10%). Choose a symptom above 10%.';
       } else if (type === 'edge') {
-        description = continuous() ? 'Remove this arrow only, from source to target. A reverse arrow, if present, and other paths stay in place.' : 'Remove this connection in both directions. The two symptoms can still influence each other through other paths.';
-        detail = `Lasts for this round · ${coinLabel(price)}`;
+        const before = model.edges[target].weight;
+        description = `Arrow strength: ${coefficient(before)} → ${coefficient(before * (1 - amount))}. Weaken this directed influence by ${Math.round(amount * 100)}% of its current strength. At 100%, remove it. A reverse arrow is separate.`;
       } else if (type === 'self') {
-        description = model.self[target] > .10 ? `Lower this symptom’s self-feedback αᵢᵢ from ${model.self[target].toFixed(2)} to 0.10. This weakens self-reinforcement without setting its intensity.` : 'This loop is already at 0.10. Choose another symptom or a different intervention.';
-        detail = `Self-feedback: ${model.self[target].toFixed(2)} · Lasts for this round · ${coinLabel(price)}`;
+        const before = model.self[target];
+        description = `Self-feedback: ${coefficient(before)} → ${coefficient(before * (1 - amount))}. Reduce by ${Math.round(amount * 100)}% of its current strength. Its intensity does not change immediately.`;
       } else {
-        description = continuous() ? `Lower β by ${D.settings.fieldDose} (currently ${model.thresholds[target].toFixed(2)}). This changes the symptom’s future rate of change, rather than setting its intensity.` : 'Lower this symptom’s activation parameter. Its tendency to switch on decreases, but its current state is not forced to change.';
-        detail = `Lasts for this round · ${model.fieldDoses[target]} previous ${model.fieldDoses[target] === 1 ? 'shift' : 'shifts'} · ${coinLabel(price)}`;
+        description = `Baseline drive β: ${coefficient(model.thresholds[target])} → ${coefficient(model.thresholds[target] - amount)}. Lower by ${amount.toFixed(2)} without resetting its current intensity.`;
       }
+      detail = `${type === 'node' ? 'One-time state change' : 'Lasts for this round'} · 1 coin`;
     }
     if (phase === 'busy' && turnAnimation) {
       $('target-kicker').textContent = turnAnimation.stage === 'applied' ? 'YOUR MOVE HAS BEEN APPLIED' : 'NOW THE NETWORK RESPONDS';
       if (turnAnimation.stage === 'applied') {
-        description = type === 'node' ? continuous() ? `Intensity was reduced from ${percent(turnAnimation.beforeLevel)} to ${percent(turnAnimation.appliedLevel)}. Time is paused briefly to show your move; intensity can still rise or fade.` : 'This symptom is now off. Your move registered. Next, its neighbours will have a chance to reactivate it.' : type === 'edge' ? 'This connection has been removed. Next, watch how the network responds without this direct influence.' : type === 'self' ? 'Self-feedback is now 0.10. Its current intensity was not reset. Watch how the weaker self-reinforcement changes the response.' : 'The activation field has been lowered. The symptom is less likely to switch on; its current state is not forced to change.';
-      } else description = type === 'node' && M.isOn(state, target) ? 'The symptom has reactivated after your move. It was successfully switched off; the network then turned it back on.' : `The intervention was applied. You are now watching the network’s response: sweep ${turnAnimation.sweep} of 2.`;
-      detail = `${coinLabel(price)} spent · Treatment applied`;
-    }
-    if (continuous() && phase === 'busy' && turnAnimation?.stage === 'response') {
-      description = animationPaused ? 'The clock and intensities are paused. Resume to continue watching the same response.' : 'Intensities are evolving under the model. Watch the percentages, colours and clock as symptoms fade or rebound.';
-      detail = `t = ${modelTime.toFixed(1)} · ${turnAnimation.type === 'wait' ? 'No treatment or coin charge' : 'Treatment applied'}`;
+        description = turnAnimation.description;
+        detail = '1 coin spent · Time paused to show your move';
+      } else {
+        description = animationPaused ? 'The clock and intensities are paused. Resume to continue the same response.' : 'Watch symptoms fade or rebound under the changed model.';
+        detail = `t = ${modelTime.toFixed(1)} · ${turnAnimation.type === 'wait' ? 'No treatment or coin charge' : 'Treatment applied'}`;
+      }
     }
     if (phase === 'won') {
       $('target-kicker').textContent = 'ROUND COMPLETE';
       $('target-name').textContent = 'All nine nodes are green';
-      description = coinsRemaining() >= undoCost ? 'You earned the Loop Breaker award. Replay to try a cheaper path, or spend 1 coin to undo your final move.' : 'You earned the Loop Breaker award. The round is complete. Play again to try a different path.';
-      detail = `${coinLabel(coinsSpent())} spent · ${budget - coinsSpent()} saved`;
+      description = 'You earned the Loop Breaker award. Replay to explore another strategy.';
+      detail = `${coinLabel(coinsSpent())} spent · ${remaining} saved`;
     }
     $('target-description').textContent = description;
-    $('target-detail').textContent = detail;
-    $('target-detail').hidden = !detail;
+    $('target-detail').textContent = detail; $('target-detail').hidden = !detail;
     const enabled = validTarget() && phase === 'playing';
-    $('apply').disabled = !enabled || remaining < price;
-    $('apply-label').textContent = phase === 'busy' ? (turnAnimation?.stage === 'applied' ? '✓ Move applied' : 'Network responding…') : phase === 'won' ? 'Loop broken' : phase === 'exhausted' ? 'No coins left' : !validTarget() ? (type === 'self' && target !== null ? 'Loop already at 0.10' : 'Select a target') : remaining < price ? `Need ${coinLabel(price)}` : type === 'node' ? continuous() ? 'Reduce intensity' : 'Switch symptom off' : type === 'edge' ? 'Remove connection' : type === 'self' ? 'Lower loop to 0.10' : 'Shift this field';
+    $('apply').disabled = !enabled || remaining < 1;
+    $('apply-label').textContent = phase === 'busy' ? 'Network responding…' : phase === 'won' ? 'Loop broken' : phase === 'exhausted' ? 'No coins left' : amount <= 0 ? 'Choose a strength above zero' : !validTarget() ? 'Select an eligible target' : type === 'node' ? 'Reduce intensity' : type === 'edge' ? (amount === 1 ? 'Remove arrow' : 'Weaken arrow') : type === 'self' ? 'Reduce self-feedback' : 'Lower baseline drive';
     const cached = purchased.has(cacheKey());
     $('buy-forecast').disabled = !enabled || remaining < forecastCost || cached;
     $('buy-forecast').firstElementChild.lastChild.textContent = cached ? ' Forecast purchased' : ' Buy a forecast';
-    $('forecast-note').textContent = phase === 'won' ? 'Your network is all green. The round is complete.' : cached ? 'Paid once. You can review this tip until the next treatment.' : remaining === forecastCost ? 'This uses your last coin, leaving none for treatment.' : enabled && remaining - forecastCost < price ? `A forecast leaves too few coins for this ${price}-coin treatment.` : 'Optional: spend a coin to preview your selected move.';
+    $('forecast-note').textContent = cached ? 'Purchased for this target and strength. Moving the slider selects a different forecast.' : remaining === 1 ? 'A forecast uses your last coin, leaving none for treatment.' : 'Optional: spend 1 coin to preview this target and strength.';
     renderForecast();
   }
 
   function renderHistory() {
-    const list = $('history');
-    list.replaceChildren();
+    const list = $('history'); list.replaceChildren();
     if (!ledger.length) {
-      const empty = element('div', 'history-empty');
-      empty.append(element('span', 'history-empty-line'), document.createTextNode('Your first intervention starts the story.'));
-      list.append(empty);
-      return;
+      list.append(element('div', 'history-empty', 'Your first intervention starts the story.')); return;
     }
     ledger.forEach((entry, index) => {
       const row = element('div', `history-row${entry.undone ? ' undone-action' : ''}`);
       row.append(element('span', 'history-number', String(index + 1)));
       const description = element('div', 'history-description');
-      const actionLabel = entry.kind === 'undo' ? 'Undo' : entry.kind === 'forecast' ? 'Forecast purchased' : entry.type === 'node' ? continuous() ? 'Intensity reduced' : 'Switched off' : entry.type === 'edge' ? 'Connection removed' : entry.type === 'self' ? 'Self-feedback lowered' : 'Field shifted';
-      description.append(element('strong', '', `${entry.kind === 'wait' ? 'Watched time pass' : `${actionLabel} · ${targetName(entry.type, entry.target)}`}${entry.undone ? ' · undone' : ''}`));
-      if (entry.kind === 'undo') {
-        description.append(element('small', '', `${coinLabel(entry.cost)} · Reversed the last action. Earlier spending stays spent.`));
-        row.append(description, element('span', 'history-activity', 'Undo fee'));
-      } else if (entry.kind === 'forecast') {
-        description.append(element('small', '', `${coinLabel(entry.cost)} · A paid tip. The network did not advance.`));
-        row.append(description, element('span', 'history-forecast', `${percent(entry.forecast.projected)} predicted`));
-      } else if (continuous() && entry.finalState !== undefined) {
-        description.append(element('small', '', `${coinLabel(entry.cost)} · t = ${entry.beforeTime.toFixed(1)} → ${entry.finalTime.toFixed(1)} · average intensity ${percent(D.mean(entry.beforeState))} → ${percent(D.mean(entry.finalState))}`));
-        row.append(description, element('span', 'history-activity', `${D.N - D.activeCount(entry.finalState)} / 9 green`));
-      } else if (entry.finalState === undefined) {
-        description.append(element('small', '', `${coinLabel(entry.cost)} · Intervention applied; waiting for the network response.`));
-        row.append(description, element('span', 'history-activity', 'Responding…'));
-      } else {
-        const reactivated = entry.type === 'node' && M.isOn(entry.finalState, entry.target);
-        description.append(element('small', '', `${coinLabel(entry.cost)} · ${entry.sweepCounts.length ? `Sweep checks: ${entry.sweepCounts.join(' → ')} active` : 'All green immediately after the intervention'}${reactivated ? ' · Target reactivated' : ''}`));
-        row.append(description, element('span', 'history-activity', `${M.activeCount(entry.beforeState)} → ${M.activeCount(entry.finalState)} active`));
+      const label = entry.kind === 'undo' ? 'Undo' : entry.kind === 'forecast' ? 'Forecast' : entry.type === 'node' ? 'Intensity reduced' : entry.type === 'edge' ? 'Arrow weakened' : entry.type === 'self' ? 'Self-feedback reduced' : 'Baseline drive lowered';
+      description.append(element('strong', '', `${entry.kind === 'wait' ? 'Watched time pass' : `${label} · ${targetName(entry.type, entry.target)}`}${entry.undone ? ' · undone' : ''}`));
+      const strength = entry.magnitude === undefined ? '' : ` · ${magnitudeLabel(entry.type, entry.magnitude)}`;
+      let detail = `${coinLabel(entry.cost)}${strength}`, outcome = 'Responding…';
+      if (entry.kind === 'undo') { detail += ' · Earlier spending stays spent'; outcome = 'Undo fee'; }
+      else if (entry.kind === 'forecast') { detail += ' · Network and clock unchanged'; outcome = `${percent(entry.forecast.projected)} predicted`; }
+      else if (entry.finalState !== undefined) {
+        detail += ` · t = ${entry.beforeTime.toFixed(1)} → ${entry.finalTime.toFixed(1)} · average intensity ${percent(D.mean(entry.beforeState))} → ${percent(D.mean(entry.finalState))}`;
+        outcome = `${D.N - D.activeCount(entry.finalState)} / 9 green`;
       }
-      list.append(row);
+      description.append(element('small', '', detail));
+      row.append(description, element('span', 'history-activity', outcome)); list.append(row);
     });
   }
 
@@ -565,26 +537,24 @@
   }
 
   async function applyDynamicTreatment() {
-    const entry = { kind: 'treatment', type, target, cost: treatmentCost(type),
+    const amount = magnitudes[type];
+    const entry = { kind: 'treatment', type, target, magnitude: amount, cost: 1,
       before: captureDynamic(), beforeState: [...state], beforeTime: modelTime };
+    const beforeParameter = type === 'edge' ? model.edges[target].weight : type === 'self' ? model.self[target] : model.thresholds[target];
     ledger.push(entry); phase = 'busy'; responseProgress = 0;
-    state = D.intervene(model, state, type, target);
+    state = D.intervene(model, state, type, target, amount);
     if (type === 'node') entry.appliedLevel = state[target];
+    const description = type === 'node' ? `Intensity reduced from ${percent(entry.beforeState[target])} to ${percent(state[target])}. It can rise or fade when time resumes.` : type === 'edge' ? `Arrow strength: ${coefficient(beforeParameter)} → ${coefficient(model.edges[target].weight)}. Only the selected direction changed.` : type === 'self' ? `Self-feedback: ${coefficient(beforeParameter)} → ${coefficient(model.self[target])}. Current intensity stays unchanged.` : `Baseline drive β: ${coefficient(beforeParameter)} → ${coefficient(model.thresholds[target])}. Current intensity stays unchanged.`;
     treatmentVersion++; purchased.clear();
-    turnAnimation = { type, target, stage: 'applied', beforeLevel: entry.beforeState[target], appliedLevel: entry.appliedLevel };
-    setMessage(type === 'node' ? `Intensity was reduced from ${percent(entry.beforeState[target])} to ${percent(state[target])}. It is free to rise or fade when time resumes.` : type === 'edge' ? 'This arrow is removed. Its reverse direction, if present, stays in place.' : type === 'self' ? 'Self-feedback is now 0.10. The symptom’s current intensity is unchanged; weaker self-reinforcement acts as time passes.' : 'The baseline activation drive is lower. Watch the intensity change as time resumes.', `✓ ${targetName(type, target)} · ${coinLabel(entry.cost)} spent`);
+    turnAnimation = { type, target, stage: 'applied', beforeLevel: entry.beforeState[target], appliedLevel: entry.appliedLevel, description };
+    setMessage(description, `✓ ${targetName(type, target)} · ${magnitudeLabel(type, amount)} · 1 coin spent`);
     render();
-    const visibleTarget = $('network').querySelector(type === 'edge' ? '.edge-cut' : `[data-node="${target}"]`);
-    if (visibleTarget) {
-      const bounds = visibleTarget.getBoundingClientRect();
-      if (bounds.top < 24 || bounds.bottom > window.innerHeight - 24) visibleTarget.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'instant' : 'smooth' });
-    }
     await sleep(1600);
     await animateDynamic(entry, D.settings.responseTime);
   }
 
   async function watchTime() {
-    if (!continuous() || phase !== 'playing') return;
+    if (phase !== 'playing') return;
     const entry = { kind: 'wait', type: 'wait', target: null, cost: 0,
       before: captureDynamic(), beforeState: [...state], beforeTime: modelTime };
     ledger.push(entry); phase = 'busy'; responseProgress = 0;
@@ -595,78 +565,26 @@
   }
 
   async function applyTreatment() {
-    if (phase !== 'playing' || !validTarget() || coinsRemaining() < treatmentCost(type)) return;
-    if (continuous()) { await applyDynamicTreatment(); return; }
-    const entry = { kind: 'treatment', type, target, cost: treatmentCost(type), beforeState: state, sweepCounts: [] };
-    ledger.push(entry);
-    const label = targetName(type, target);
-    phase = 'busy';
-    const previousState = state;
-    state = M.intervene(model, state, type, target);
-    purchased.clear();
-    treatmentVersion++;
-    turnAnimation = { type, target, stage: 'applied' };
-    setMessage(type === 'node' ? 'The symptom is off. The network is paused briefly so you can see the effect of your move.' : type === 'edge' ? 'This direct connection is now removed. The network will respond next.' : 'Its activation field is now lower. The network will respond next.', type === 'node' ? `✓ ${label} switched off · ${coinLabel(entry.cost)} spent` : type === 'edge' ? `✓ Connection removed · ${coinLabel(entry.cost)} spent` : `✓ ${label}: field lowered · ${coinLabel(entry.cost)} spent`);
-    render(previousState, type === 'node' ? target : null);
-    const visibleTarget = $('network').querySelector(type === 'edge' ? '.edge-cut' : `[data-node="${target}"]`);
-    if (visibleTarget) {
-      const bounds = visibleTarget.getBoundingClientRect();
-      if (bounds.top < 24 || bounds.bottom > window.innerHeight - 24) {
-        visibleTarget.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'instant' : 'smooth' });
-      }
-    }
-    await sleep(1600);
-    for (let sweep = 0; sweep < 2 && !isWon(); sweep++) {
-      const before = state;
-      state = M.sampleSweep(model, state, random);
-      const active = M.activeCount(state);
-      entry.sweepCounts.push(active);
-      turnAnimation = { type, target, stage: 'response', sweep: sweep + 1 };
-      const cameBack = type === 'node' && M.isOn(state, target);
-      setMessage(cameBack ? 'Your switch-off worked. The symptom then reactivated under the influence of the network.' : `${active} symptoms are active. Your intervention has been applied; this is the network’s response.`, cameBack ? `↻ ${label} reactivated · response ${sweep + 1} of 2` : `Network responds · sweep ${sweep + 1} of 2`);
-      drawNetwork(before); renderStats(); renderSelection();
-      await sleep(950);
-    }
-    entry.finalState = state;
-    history.push(entry);
-    turnAnimation = null;
-    phase = isWon() ? 'won' : coinsSpent() >= budget ? 'exhausted' : 'playing';
-    const reactivated = entry.type === 'node' && M.isOn(state, entry.target);
-    setMessage(phase === 'won' ? 'All nine nodes are green together. You earned the Loop Breaker award!' : `${entry.sweepCounts.join(' → ')} active symptoms across the two sweep checks.${reactivated ? ' The switch-off registered; the feedback loop then turned the symptom back on.' : ' Choose your next move.'}`, phase === 'won' ? 'You broke the loop.' : reactivated ? `Move applied → ${label} reactivated` : 'Move applied · network response complete');
-    render();
+    if (phase !== 'playing' || !validTarget() || coinsRemaining() < 1) return;
+    await applyDynamicTreatment();
   }
 
   function buyForecast() {
     if (phase !== 'playing' || !validTarget() || coinsRemaining() < forecastCost || purchased.has(cacheKey())) return;
-    if (continuous()) {
-      const before = captureDynamic();
-      const forecast = D.forecast(model, state, type, target);
-      purchased.set(cacheKey(), forecast);
-      const entry = { kind: 'forecast', type, target, cost: forecastCost, forecast, before };
-      history.push(entry); ledger.push(entry);
-      if (coinsSpent() >= budget) phase = 'exhausted';
-      setMessage(`Estimated ${percent(forecast.projected)} all-green probability at t + ${D.settings.forecastTime}; expected average intensity ${percent(forecast.projectedMean)}. Based on ${forecast.paths} simulated paths. The clock and round’s random sequence have not advanced.`, 'Forecast purchased · 1 coin');
-      render();
-      return;
-    }
-    const baseline = M.forecast(model, state).healthyProbability;
-    const alteredModel = { edges: model.edges.map(e => ({ ...e })), thresholds: [...model.thresholds], fieldDoses: [...model.fieldDoses] };
-    const alteredState = M.intervene(alteredModel, state, type, target);
-    const projected = M.forecast(alteredModel, alteredState).healthyProbability;
-    const forecast = { baseline, projected };
+    const before = captureDynamic();
+    const forecast = D.forecast(model, state, type, target, D.settings.forecastPaths, magnitudes[type]);
     purchased.set(cacheKey(), forecast);
-    const entry = { kind: 'forecast', type, target, cost: forecastCost, forecast };
-    history.push(entry);
-    ledger.push(entry);
+    const entry = { kind: 'forecast', type, target, magnitude: magnitudes[type], cost: forecastCost, forecast, before };
+    history.push(entry); ledger.push(entry);
     if (coinsSpent() >= budget) phase = 'exhausted';
-    setMessage(`Forecast purchased for one coin. ${targetName(type, target)}: ${percent(projected)} chance of all nine nodes being green after six sweeps if you apply this intervention. The network has not advanced.`);
-    renderStats(); renderSelection(); renderHistory(); renderResult();
+    setMessage(`Estimated ${percent(forecast.projected)} all-green probability at t + ${D.settings.forecastTime}; expected average intensity ${percent(forecast.projectedMean)}. The clock and round’s random sequence have not advanced.`, 'Forecast purchased · 1 coin');
+    render();
   }
 
   function resetModel() {
-    model = M.createModel(); state = continuous() ? D.initialState() : M.SIZE - 1; random = M.randomGenerator(seed);
+    model = D.createModel(); state = D.initialState(); random = D.randomGenerator(seed);
     history = []; ledger = []; purchased = new Map(); treatmentVersion = 0; phase = 'playing'; turnAnimation = null;
-    modelTime = 0; timeTrace = continuous() ? [{ time: 0, mean: D.mean(state) }] : [];
+    modelTime = 0; timeTrace = [{ time: 0, mean: D.mean(state) }];
     animationPaused = false; responseProgress = 0;
   }
 
@@ -679,41 +597,15 @@
 
   function undo() {
     if (phase === 'busy' || !history.length || coinsRemaining() < undoCost) return;
-    if (continuous()) {
-      const removed = history.pop();
-      removed.undone = true;
-      ledger.push({ kind: 'undo', type: removed.type, target: removed.target, cost: undoCost });
-      const before = removed.before;
-      model = D.cloneModel(before.model); state = [...before.state]; random.restore(before.random);
-      modelTime = before.time; timeTrace = before.trace.map(sample => ({ ...sample }));
-      purchased = new Map(before.purchased); treatmentVersion = before.version;
-      responseProgress = 0; animationPaused = false; turnAnimation = null; target = null;
-      phase = coinsRemaining() <= 0 ? 'exhausted' : isWon() ? 'won' : 'playing';
-      setMessage('The last action, clock and random sequence are restored. Earlier spending stays spent.', 'Undo applied · 1 coin spent');
-      render(); return;
-    }
-    const removed = history[history.length - 1];
-    removed.undone = true;
-    const spending = ledger;
-    spending.push({ kind: 'undo', type: removed.type, target: removed.target, cost: undoCost });
-    const retained = history.slice(0, -1);
-    resetModel();
-    ledger = spending;
-    for (const entry of retained) {
-      if (entry.kind === 'forecast') {
-        purchased.set(`${treatmentVersion}:${entry.type}:${entry.target}`, entry.forecast);
-      } else {
-        state = M.intervene(model, state, entry.type, entry.target);
-        for (let i = 0; i < entry.sweepCounts.length; i++) {
-          state = M.sampleSweep(model, state, random);
-        }
-        treatmentVersion++; purchased.clear();
-      }
-      history.push(entry);
-    }
-    target = null;
-    phase = coinsSpent() >= budget ? 'exhausted' : 'playing';
-    setMessage('The last action was reversed and the network restored. Earlier spending stays spent.', 'Undo applied · 1 coin spent');
+    const removed = history.pop(); removed.undone = true;
+    ledger.push({ kind: 'undo', type: removed.type, target: removed.target, cost: undoCost });
+    const before = removed.before;
+    model = D.cloneModel(before.model); state = [...before.state]; random.restore(before.random);
+    modelTime = before.time; timeTrace = before.trace.map(sample => ({ ...sample }));
+    purchased = new Map(before.purchased); treatmentVersion = before.version;
+    responseProgress = 0; animationPaused = false; turnAnimation = null; target = null;
+    phase = coinsRemaining() <= 0 ? 'exhausted' : isWon() ? 'won' : 'playing';
+    setMessage('The last action, clock and random sequence are restored. Earlier spending stays spent.', 'Undo applied · 1 coin spent');
     render();
   }
 
@@ -722,16 +614,16 @@
     type = button.dataset.type; target = null;
     drawNetwork(); renderSelection();
   }));
-  document.querySelectorAll('[data-model]').forEach(button => button.addEventListener('click', () => {
-    if (phase === 'busy' || modelMode === button.dataset.model) return;
-    modelMode = button.dataset.model; M = continuous() ? D : I;
-    resetModel(); target = null; type = 'node';
-    setMessage(continuous() ? 'Choose a treatment, or Watch +10 to see how intensities evolve. The clock pauses between moves.' : 'A fresh Ising round. Choose an intervention, then its target.');
-    render();
+  document.querySelectorAll('[data-magnitude]').forEach(slider => slider.addEventListener('input', () => {
+    if (phase !== 'playing') return;
+    const actionType = slider.dataset.magnitude;
+    magnitudes[actionType] = Number(slider.value);
+    if (type !== actionType) { type = actionType; target = null; }
+    drawNetwork(); renderSelection();
   }));
   $('watch-time').addEventListener('click', watchTime);
   $('pause-time').addEventListener('click', () => {
-    if (!continuous() || phase !== 'busy' || turnAnimation?.stage !== 'response') return;
+    if (phase !== 'busy' || turnAnimation?.stage !== 'response') return;
     animationPaused = !animationPaused;
     renderStats(); renderSelection();
   });
@@ -751,6 +643,6 @@
   $('back-to-game').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   resetModel();
-  if (continuous()) setMessage('Choose a treatment, or Watch +10 to see how intensities evolve. The clock pauses between moves.');
+  setMessage('Choose a treatment, or Watch +10 to see how intensities evolve. The clock pauses between moves.');
   render();
 })();

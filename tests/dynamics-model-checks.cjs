@@ -43,7 +43,7 @@ close(cross / 8000, 0, .00001);
 const altered = D.cloneModel(model);
 const forward = altered.edges.findIndex(e => e.a === 0 && e.b === 2);
 const reverse = altered.edges.findIndex(e => e.a === 2 && e.b === 0);
-D.intervene(altered, state, 'edge', forward);
+D.intervene(altered, state, 'edge', forward, 1);
 assert.ok(altered.edges[forward].removed); assert.equal(altered.edges[reverse].removed, false);
 const sameFieldState = D.intervene(altered, state, 'field', 0);
 close(altered.thresholds[0], -1.27);
@@ -58,14 +58,14 @@ assert.equal(JSON.stringify(model), original, 'Scenario changes must not leak in
 const weaker = D.cloneModel(model), fixtureBefore = D.drift(weaker, fixture);
 const sameState = D.intervene(weaker, fixture, 'self', 3);
 assert.deepEqual(sameState, fixture, 'Lowering self-feedback must not reset intensity.');
-close(weaker.self[3], .10);
-assert.ok(weaker.self.every((value, i) => value === (i === 3 ? .10 : .30)));
+close(weaker.self[3], .15);
+assert.ok(weaker.self.every((value, i) => value === (i === 3 ? .15 : .30)));
 assert.deepEqual(weaker.thresholds, model.thresholds); assert.deepEqual(weaker.boost, model.boost);
 assert.deepEqual(weaker.edges, model.edges);
 const fixtureAfter = D.drift(weaker, fixture);
-close(fixtureBefore[3] - fixtureAfter[3], .0192, 1e-12);
+close(fixtureBefore[3] - fixtureAfter[3], .0144, 1e-12);
 fixtureBefore.forEach((value, i) => { if (i !== 3) close(fixtureAfter[i], value); });
-D.intervene(weaker, fixture, 'self', 3); close(weaker.self[3], .10);
+D.intervene(weaker, fixture, 'self', 3); close(weaker.self[3], .075);
 const restored = D.cloneModel(weaker); restored.self[3] = .30;
 assert.deepEqual(D.drift(restored, fixture), fixtureBefore);
 assert.ok(D.isWon(Array(9).fill(.10))); assert.ok(!D.isWon([.100001, ...Array(8).fill(0)]));
@@ -81,7 +81,7 @@ const pathModel = D.createModel(), rng = D.randomGenerator();
 let pathState = D.initialState();
 for (const [type, target] of [['edge', 3], ['edge', 11], ['node', 3]]) {
   if (type === 'node') assert.ok(D.isOn(pathState, target), 'Winning examples must use a target eligible in the game.');
-  pathState = D.intervene(pathModel, pathState, type, target);
+  pathState = D.intervene(pathModel, pathState, type, target, type === 'edge' ? 1 : .25);
   pathState = D.trajectory(pathModel, pathState, rng, 20, true).state;
 }
 assert.ok(D.isWon(pathState));
@@ -90,4 +90,29 @@ assert.deepEqual(tip, D.forecast(model, state, 'field', 5, 32));
 assert.ok(tip.projectedMean < tip.baselineMean, 'A lasting field reduction changes the forecast.');
 for (const p of [tip.baseline, tip.projected]) assert.ok(p >= 0 && p <= 1);
 assert.equal(JSON.stringify(model), original); assert.deepEqual(state, D.initialState());
-console.log('Continuous-model checks passed: published drift, reflection, 25-point symptom reductions with a 10% floor and no clamping, self-feedback reduction, RNG restoration, intervention isolation, ODE convergence, playable all-green path and reproducible forecasts.');
+// Dose comparisons must change the actual model, not just the labels.
+for (const type of ['node', 'self', 'field', 'edge']) {
+  const zeroModel = D.cloneModel(model);
+  assert.deepEqual(D.intervene(zeroModel, state, type, 0, 0), state);
+  assert.deepEqual(zeroModel, model, 'Zero dose has no effect, including dose counters.');
+  assert.throws(() => D.intervene(zeroModel, state, type, 0, -.1), RangeError);
+  assert.throws(() => D.intervene(zeroModel, state, type, -1, .2), RangeError);
+}
+const partial = D.cloneModel(model), weight = partial.edges[forward].weight;
+assert.deepEqual(D.intervene(partial, state, 'edge', forward, .25), state);
+close(partial.edges[forward].weight, weight * .75);
+assert.equal(partial.edges[forward].removed, false);
+assert.equal(partial.edges[reverse].weight, model.edges[reverse].weight);
+D.intervene(partial, state, 'edge', forward, .50);
+close(partial.edges[forward].weight, weight * .375);
+const half = D.cloneModel(model); D.intervene(half, state, 'self', 0, .50);
+close(half.self[0], .15);
+D.intervene(half, state, 'self', 0, 1); close(half.self[0], 0);
+const large = D.cloneModel(model);
+close(D.intervene(large, state, 'node', 0, 1)[0], .10);
+D.intervene(large, state, 'field', 0, 1.5); close(large.thresholds[0], -2.52);
+const smallTip = D.forecast(model, state, 'field', 5, 16, .05);
+const largeTip = D.forecast(model, state, 'field', 5, 16, 1.5);
+assert.ok(largeTip.projectedMean < smallTip.projectedMean);
+assert.equal(JSON.stringify(model), original);
+console.log('Continuous-model checks passed: published drift, reflection, variable doses, partial directed edges, parameter isolation, reproducible forecasts, RNG restoration, ODE convergence and an all-green path.');

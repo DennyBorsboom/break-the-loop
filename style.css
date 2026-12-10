@@ -319,3 +319,15 @@
 .self-loop:focus-visible { outline: none; }
 .self-loop-lowered .self-loop-path { stroke: #8c9e85; stroke-dasharray: 4 3; }
 .self-loop-selected .self-loop-path { stroke: #355d3f; }
+
+/* Intervention strengths remain separate keyboard-accessible controls. */
+.intervention-control { border: 1px solid #d5ddcf; border-radius: 12px; overflow: hidden; background: #f7f7f1; }
+.intervention-control:has(.selected) { border-color: #789565; background: #edf1e4; }
+.intervention-control .intervention { border: 0; border-radius: 0; background: transparent; width: 100%; }
+.magnitude-control { padding: 0 16px 12px; }
+.magnitude-control label { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 11px; color: #53694c; }
+.magnitude-control output { font-weight: 650; text-align: right; }
+.magnitude-control input { display: block; width: 100%; margin: 10px 0 6px; accent-color: #456b42; cursor: pointer; min-height: 24px; }
+.magnitude-control input:focus-visible { outline: 2px solid #bb9239; outline-offset: 3px; border-radius: 5px; }
+.magnitude-endpoints { display: flex; justify-content: space-between; font-size: 10px; color: #697462; }
+.slider-note { font-size: 11px; color: #52654b; line-height: 1.6; margin: 10px 0 18px; }

@@ -1,0 +1,23 @@
+'use strict';
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const D = require('../dynamics.js');
+const out = fs.mkdtempSync(path.join(os.tmpdir(), 'causalnet-parity-'));
+const m = D.createModel(); m.noise.fill(0);
+const adj = Array.from({ length: D.N }, () => Array(D.N).fill(0));
+for (const e of m.edges) adj[e.a][e.b] = e.weight;
+let state = Array.from({ length: D.N }, (_, i) => (i + 1) / 10);
+const random = D.randomGenerator(), rows = [state];
+for (let i = 0; i < 1000; i++) { state = D.step(m, state, random); rows.push(state); }
+const csv = rows => rows.map(row => row.join(',')).join('\n') + '\n';
+fs.writeFileSync(path.join(out, 'adj.csv'), csv(adj));
+fs.writeFileSync(path.join(out, 'params.csv'), csv([m.thresholds, m.self, m.boost, m.noise]));
+fs.writeFileSync(path.join(out, 'expected.csv'), csv(rows));
+const result = spawnSync(process.env.RSCRIPT || 'Rscript', [path.join(__dirname, 'causalnet-parity.R'), out], { encoding: 'utf8' });
+if (result.stdout) process.stdout.write(result.stdout);
+if (result.stderr) process.stderr.write(result.stderr);
+if (result.error) console.error(result.error.message);
+fs.rmSync(out, { recursive: true, force: true });
+process.exitCode = result.status === 0 ? 0 : 1;

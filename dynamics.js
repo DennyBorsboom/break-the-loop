@@ -82,14 +82,25 @@
     }
     return next;
   }
-  function intervene(model, state, type, target) {
+  const interventionDefaults = Object.freeze({ node: .25, field: .25, self: .50, edge: .25 });
+  function intervene(model, state, type, target, magnitude = interventionDefaults[type]) {
+    if (!Object.hasOwn(interventionDefaults, type)) throw new Error('Unknown intervention type.');
+    const limit = type === 'field' ? 1.5 : 1;
+    if (!Number.isFinite(magnitude) || magnitude < 0 || magnitude > limit) throw new RangeError('Intervention magnitude is outside its supported range.');
+    const count = type === 'edge' ? model.edges.length : N;
+    if (!Number.isInteger(target) || target < 0 || target >= count) throw new RangeError('Invalid intervention target.');
     const next = [...state];
+    if (magnitude === 0) return next;
     if (type === 'node' && next[target] > settings.greenLimit) {
-      next[target] = Math.max(settings.greenLimit, next[target] - settings.nodeReduction);
-    } // one-time reduction; subsequent dynamics are never clamped
-    if (type === 'self') model.self[target] = Math.min(model.self[target], .10);
-    if (type === 'field') { model.thresholds[target] -= settings.fieldDose; model.fieldDoses[target]++; }
-    if (type === 'edge') model.edges[target].removed = true;
+      next[target] = Math.max(settings.greenLimit, next[target] - magnitude);
+    } // one-time state reduction; subsequent dynamics are never clamped
+    if (type === 'self') model.self[target] *= 1 - magnitude;
+    if (type === 'field') { model.thresholds[target] -= magnitude; model.fieldDoses[target]++; }
+    if (type === 'edge') {
+      const edge = model.edges[target];
+      edge.weight *= 1 - magnitude;
+      edge.removed = edge.weight === 0;
+    }
     return next;
   }
   function trajectory(model, state, random, duration, stopAtGreen = false) {
@@ -109,9 +120,9 @@
   }
   // A fixed-horizon Monte Carlo estimate; separate, paired seeds for the two
   // scenarios reduce comparison noise and never consume the player's RNG.
-  function forecast(model, state, type, target, paths = settings.forecastPaths) {
+  function forecast(model, state, type, target, paths = settings.forecastPaths, magnitude = interventionDefaults[type]) {
     const altered = cloneModel(model);
-    const switched = intervene(altered, state, type, target);
+    const switched = intervene(altered, state, type, target, magnitude);
     let baseline = 0, projected = 0, baselineMean = 0, projectedMean = 0;
     for (let path = 0; path < paths; path++) {
       const seed = (73471 + path * 104729) >>> 0;
@@ -130,7 +141,7 @@
   }
   const api = { N, settings, paperOrder, gameOrder, matrix, beta, createModel,
     cloneModel, initialState, isOn, activeCount, isWon, mean, reflect, drift,
-    randomGenerator, step, intervene, trajectory, forecast };
+    randomGenerator, step, interventionDefaults, intervene, trajectory, forecast };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LoopDynamics = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

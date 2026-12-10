@@ -329,6 +329,18 @@
 .self-loop-lowered .self-loop-path { stroke: #8c9e85; stroke-dasharray: 4 3; }
 .self-loop-selected .self-loop-path { stroke: #355d3f; }
 
+/* Intervention strengths remain separate keyboard-accessible controls. */
+.intervention-control { border: 1px solid #d5ddcf; border-radius: 12px; overflow: hidden; background: #f7f7f1; }
+.intervention-control:has(.selected) { border-color: #789565; background: #edf1e4; }
+.intervention-control .intervention { border: 0; border-radius: 0; background: transparent; width: 100%; }
+.magnitude-control { padding: 0 16px 12px; }
+.magnitude-control label { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 11px; color: #53694c; }
+.magnitude-control output { font-weight: 650; text-align: right; }
+.magnitude-control input { display: block; width: 100%; margin: 10px 0 6px; accent-color: #456b42; cursor: pointer; min-height: 24px; }
+.magnitude-control input:focus-visible { outline: 2px solid #bb9239; outline-offset: 3px; border-radius: 5px; }
+.magnitude-endpoints { display: flex; justify-content: space-between; font-size: 10px; color: #697462; }
+.slider-note { font-size: 11px; color: #52654b; line-height: 1.6; margin: 10px 0 18px; }
+
 </style>
 </head>
 <body>
@@ -345,17 +357,13 @@
       </section>
 
       <section class="model-picker" aria-label="Underlying model">
-        <div><span class="section-kicker">CHOOSE YOUR MODEL</span><p id="model-summary">Symptoms switch on or off. Chance shapes the response.</p></div>
-        <div class="model-options" role="group" aria-label="Model choice">
-          <button type="button" data-model="ising" aria-pressed="true"><strong>Ising</strong><span>On / off symptoms</span></button>
-          <button type="button" data-model="dynamics" aria-pressed="false"><strong>Symptom dynamics</strong><span>Continuous intensity &amp; time</span></button>
-        </div>
-        <small>Switching models starts a fresh round.</small>
+        <div><span class="section-kicker">SYMPTOM DYNAMICS</span><p id="model-summary">Park, Waldorp &amp; Vasconcelos · Continuous symptom dynamics.</p></div>
+        <small>Choose the target and strength of each intervention.</small>
       </section>
 
       <section class="metrics" aria-label="Round status">
-        <div class="metric budget"><span class="metric-label">YOUR TREATMENT BUDGET</span><div class="metric-main"><span id="coin-count">6 <span class="metric-muted">/ 6</span></span><div id="coins" class="coins" aria-label="6 coins remaining"></div></div><span id="budget-costs" class="metric-foot">Node: 1 · field: 2 · edge: 3 coins.</span></div>
-        <div class="metric"><span id="activity-label" class="metric-label">ACTIVE SYMPTOMS</span><div class="metric-main"><span id="active-count">9<span class="metric-muted"> / 9</span></span><span id="state-tag" class="state-tag">High activity</span></div><span id="activity-goal" class="metric-foot">Switch off every symptom to win.</span></div>
+        <div class="metric budget"><span class="metric-label">YOUR TREATMENT BUDGET</span><div class="metric-main"><span id="coin-count">6 <span class="metric-muted">/ 6</span></span><div id="coins" class="coins" aria-label="6 coins remaining"></div></div><span id="budget-costs" class="metric-foot">Every intervention costs 1 coin, at any strength.</span></div>
+        <div class="metric"><span id="activity-label" class="metric-label">SYMPTOMS ABOVE 10%</span><div class="metric-main"><span id="active-count">9<span class="metric-muted"> / 9</span></span><span id="state-tag" class="state-tag">High activity</span></div><span id="activity-goal" class="metric-foot">All nine at 10% or below to win.</span></div>
         <div class="metric outlook-metric"><span class="metric-label">GREEN NODES</span><div class="metric-main"><span id="recovery-count">0<span class="metric-muted"> / 9</span></span><span class="target-label">ALL NINE TO WIN</span></div><div class="outlook-track" role="progressbar" aria-label="Inactive green nodes" aria-valuemin="0" aria-valuemax="9" aria-valuenow="0"><span id="recovery-fill"></span></div><span class="metric-foot">Get the whole network green together.</span></div>
       </section>
 
@@ -374,22 +382,35 @@
             <svg id="level-trace" viewBox="0 0 600 52" role="img" aria-label="Average symptom intensity over model time"><path class="trace-green" d="M0 47H600"/><path id="level-trace-line" d=""/></svg>
             <p>Time pauses between moves. Watch +10 lets time pass without treatment or a coin charge. Units are model time, not days.</p>
           </div>
-          <div class="network-stage"><svg id="network" viewBox="60 25 690 570" role="group" aria-label="Interactive depression symptom network"></svg><div id="binary-key" class="graph-key"><span><i class="key-dot active-dot"></i>Active</span><span><i class="key-dot inactive-dot"></i>Inactive</span></div><div id="continuous-key" class="graph-key continuous-key" hidden><span><i class="key-dot inactive-dot"></i>Green ≤ 10%</span><span class="intensity-scale" aria-hidden="true"></span><span><i class="key-dot active-dot"></i>High intensity</span></div></div>
+          <div class="network-stage"><svg id="network" viewBox="60 25 690 570" role="group" aria-label="Interactive depression symptom network"></svg><div id="continuous-key" class="graph-key continuous-key" hidden><span><i class="key-dot inactive-dot"></i>Green ≤ 10%</span><span class="intensity-scale" aria-hidden="true"></span><span><i class="key-dot active-dot"></i>High intensity</span></div></div>
           <div id="turn-message" class="turn-message" role="status" aria-live="polite"><span class="message-icon" aria-hidden="true">↳</span><span>Start by choosing an intervention, then select its target in the network.</span></div>
         </section>
 
         <aside class="treatment-panel" aria-labelledby="treatment-heading">
           <div class="panel-heading treatment-title"><div><span class="section-kicker">YOUR NEXT MOVE</span><h2 id="treatment-heading">Choose an intervention</h2></div></div>
-          <div class="intervention-list" role="group" aria-label="Intervention type">
-            <button class="intervention selected" type="button" data-type="node" aria-pressed="true"><span class="intervention-icon node-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></span><span class="intervention-copy"><strong>Switch off a node <span class="intervention-price">1 coin</span></strong><span>A one-time push. It can turn back on.</span></span><span class="choice-indicator" aria-hidden="true"></span></button>
-            <button class="intervention" type="button" data-type="self" aria-pressed="false" hidden><span class="intervention-icon self-icon" aria-hidden="true">↻</span><span class="intervention-copy"><strong>Lower self-feedback <span class="intervention-price">1 coin</span></strong><span>Lower the loop from 0.30 to 0.10 for this round.</span></span><span class="choice-indicator" aria-hidden="true"></span></button>
-            <button class="intervention" type="button" data-type="field" aria-pressed="false"><span class="intervention-icon field-icon" aria-hidden="true">↓</span><span class="intervention-copy"><strong>Shift a node’s field <span class="intervention-price">2 coins</span></strong><span>Make a symptom less likely to activate.</span></span><span class="choice-indicator" aria-hidden="true"></span></button>
-            <button class="intervention" type="button" data-type="edge" aria-pressed="false"><span class="intervention-icon edge-icon" aria-hidden="true">↔</span><span class="intervention-copy"><strong>Remove an edge <span class="intervention-price">3 coins</span></strong><span>Break one connection for this round.</span></span><span class="choice-indicator" aria-hidden="true"></span></button>
+          <div class="intervention-list" role="group" aria-label="Intervention type and strength">
+            <div class="intervention-control">
+              <button class="intervention selected" type="button" data-type="node" aria-pressed="true"><span class="intervention-icon" aria-hidden="true">↘</span><span class="intervention-copy"><strong>Reduce symptom intensity <span class="intervention-price">1 coin</span></strong><span>A one-time reduction; intensity can rise again.</span></span><span class="choice-indicator" aria-hidden="true"></span></button>
+              <div class="magnitude-control"><label for="magnitude-node">Strength <output id="magnitude-node-value" for="magnitude-node">25 percentage points</output></label><input id="magnitude-node" data-magnitude="node" type="range" min="0" max="1" step=".05" value=".25" aria-label="Reduce symptom intensity: strength"><div class="magnitude-endpoints"><span>0</span><span>100 percentage points</span></div></div>
+            </div>
+            <div class="intervention-control">
+              <button class="intervention" type="button" data-type="self" aria-pressed="false"><span class="intervention-icon" aria-hidden="true">↻</span><span class="intervention-copy"><strong>Reduce self-feedback <span class="intervention-price">1 coin</span></strong><span>Weaken the symptom’s own reinforcing loop.</span></span><span class="choice-indicator" aria-hidden="true"></span></button>
+              <div class="magnitude-control"><label for="magnitude-self">Strength <output id="magnitude-self-value" for="magnitude-self">50% of current strength</output></label><input id="magnitude-self" data-magnitude="self" type="range" min="0" max="1" step=".05" value=".50" aria-label="Reduce self-feedback: strength"><div class="magnitude-endpoints"><span>0</span><span>100% removal</span></div></div>
+            </div>
+            <div class="intervention-control">
+              <button class="intervention" type="button" data-type="field" aria-pressed="false"><span class="intervention-icon" aria-hidden="true">↓</span><span class="intervention-copy"><strong>Lower baseline drive <span class="intervention-price">1 coin</span></strong><span>Lower the symptom’s baseline drive for the round.</span></span><span class="choice-indicator" aria-hidden="true"></span></button>
+              <div class="magnitude-control"><label for="magnitude-field">Strength <output id="magnitude-field-value" for="magnitude-field">β −0.25</output></label><input id="magnitude-field" data-magnitude="field" type="range" min="0" max="1.5" step=".05" value=".25" aria-label="Lower baseline drive: strength"><div class="magnitude-endpoints"><span>0</span><span>1.50 β units</span></div></div>
+            </div>
+            <div class="intervention-control">
+              <button class="intervention" type="button" data-type="edge" aria-pressed="false"><span class="intervention-icon" aria-hidden="true">→</span><span class="intervention-copy"><strong>Weaken a connection <span class="intervention-price">1 coin</span></strong><span>Reduce one directed influence for the round.</span></span><span class="choice-indicator" aria-hidden="true"></span></button>
+              <div class="magnitude-control"><label for="magnitude-edge">Strength <output id="magnitude-edge-value" for="magnitude-edge">25% of current strength</output></label><input id="magnitude-edge" data-magnitude="edge" type="range" min="0" max="1" step=".05" value=".25" aria-label="Weaken a connection: strength"><div class="magnitude-endpoints"><span>0</span><span>100% removal</span></div></div>
+            </div>
           </div>
-          <div class="target-box" id="target-box"><span class="section-kicker" id="target-kicker">SELECT A SYMPTOM</span><h3 id="target-name">Where will you intervene?</h3><p id="target-description">Click a coral node in the network. Switching it off gives the system a push, but does not change its connections.</p><div id="target-detail" class="target-detail" hidden></div></div>
+          <p class="slider-note">Each move costs 1 coin at any strength. Explore how the dose changes the response; equal prices do not mean equal effects.</p>
+          <div class="target-box" id="target-box"><span class="section-kicker" id="target-kicker">SELECT A SYMPTOM</span><h3 id="target-name">Where will you intervene?</h3><p id="target-description">Choose an intervention, set its strength, then select a target in the network.</p><div id="target-detail" class="target-detail" hidden></div></div>
           <div class="forecast-area"><button id="buy-forecast" class="forecast-button" type="button" disabled><span><span aria-hidden="true">⌁</span> Buy a forecast</span><span>1 coin</span></button><p id="forecast-note" class="forecast-note">Optional: spend a coin to preview your selected move.</p><div id="forecast-result" class="forecast-result" hidden aria-live="polite"></div></div>
           <button id="apply" class="primary-button" type="button" disabled><span id="apply-label">Select a target</span><span class="button-cost"><span aria-hidden="true">◈</span> <span id="treatment-cost" class="cost-value">1</span></span></button>
-          <p id="timing-note" class="timing-note">The network responds for up to two sweeps. All nine green ends the round.</p>
+          <p id="timing-note" class="timing-note">Watch up to 20 model-time units after treatment.</p>
           <div class="round-actions"><button id="undo" class="text-button" type="button" disabled>↶ Undo · 1 coin</button><button id="restart" class="text-button" type="button">↻ Restart round</button></div>
           <div id="result" class="result" role="status" hidden></div>
         </aside>
@@ -412,20 +433,15 @@
   </dialog>
 
   <dialog id="learn-dialog" aria-labelledby="learn-title"><div class="dialog-content"><div class="dialog-top"><span class="eyebrow">A SHORT FIELD GUIDE</span><button class="close-button" id="close-learn" type="button" aria-label="Close the learning guide">×</button></div><h2 id="learn-title">When symptoms form a system.</h2><p class="dialog-lead">A symptom can be both a consequence and a cause. Sleep problems can contribute to fatigue; fatigue can feed other difficulties. Strong feedback can keep a network active after its original trigger has gone.</p>
-    <div class="learning-grid"><section><span class="lesson-number">01</span><h3>Change a state</h3><p>A node intervention changes a symptom’s current state once: <strong>off in Ising, or a reduction of 25 percentage points in the continuous model (stopping at 10%)</strong>. Its field and connections stay the same, and it can rise again as the network evolves.</p></section><section><span class="lesson-number">02</span><h3>Change a disposition</h3><p>A field intervention lowers τᵢ by 1.5 in Ising, or βᵢ by 0.25 in symptom dynamics, for the rest of the round. It reduces the tendency to activate, without forcing the current state to change. You can apply it more than once.</p></section><section><span class="lesson-number">03</span><h3>Change a connection</h3><p>An edge intervention sets one interaction weight to zero for the rest of the round. In Ising it removes both directions; in symptom dynamics it removes <strong>only the selected arrow</strong>. Other paths remain.</p></section></div>
-    <section class="rules-section"><h3>What counts as a win?</h3><p>Use at most six coins to get <strong>all nine nodes green at the same time</strong> and earn the <strong>Loop Breaker award</strong>. In Ising, green means off. In symptom dynamics, green means intensity ≤ 10%; this display band is a game choice because noisy continuous values rarely equal exactly zero. This is not a clinical recovery criterion.</p><p><strong>In symptom dynamics, all four interventions cost 1 coin each: node, self-feedback, field and directed edge. In Ising, node switches cost 1 coin, field shifts cost 2 coins and symmetric edge removals cost 3 coins.</strong> Forecasts and undo each cost 1 coin. Undo restores the last action, including the clock and random sequence in the continuous model. Earlier spending stays spent. No undo is available at zero coins; an unsuccessful final response opens Play again automatically.</p><p><strong>Ising:</strong> each treatment is followed by up to two sweeps. A sweep is nine random single-node updates with replacement. The game checks for all green immediately after intervention and after each sweep. A paid forecast calculates the exact all-off probability after six sweeps by enumerating 512 states.</p><p><strong>Self-feedback:</strong> each continuous-model node has a visible loop, initially αᵢᵢ = 0.30 (Park et al., Table 3, base setting). For 1 coin, lower one loop to 0.10 for the rest of the round. This is the self-feedback value in the paper’s high-resilience setting; the intervention changes only that coefficient, leaving the boost factor and all other parameters unchanged. It does not reset intensity and cannot be stacked on an already lowered loop. Choose the card and a node, or click its loop. Dashed loops have been lowered. A forecast can preview this intervention; undo restores the loop.</p><p><strong>Symptom dynamics:</strong> intensity follows the continuous-time model of Park, Waldorp &amp; Vasconcelos (2026). A treatment is followed by up to 20 model-time units, with gradual colours, percentage levels, and a live clock. Pause freezes the playback; Resume continues the same response. Time pauses between moves. Watch +10 advances 10 units with no treatment or coin charge. The game checks all green at each numerical step and stops at the first success.</p><p>Its paid forecast estimates the chance of all nine intensities being ≤ 10% <strong>at 40 model-time units</strong>, using 256 simulated paths per scenario; it also shows expected average intensity. This is an approximate fixed-horizon forecast, not an exact probability or the chance of winning earlier. Zero successes means 0/256, not proof of impossibility. Separate random sequences keep buying a tip from changing the round. A new treatment or passage of time clears current tips.</p><p>Both models are stochastic. Restart reuses the same random sequence to compare strategies. Time units are dimensionless, not calibrated days. Parameters, treatment doses and game rules are illustrative, not fitted to an individual.</p></section>
-    <details><summary>The Ising model</summary><div class="model-details"><p>In Ising mode, we use a 0/1-coded model. For the selected node <em>i</em>, the probability of being active on its next update is:</p><div class="formula">pᵢ = 1 / [1 + exp(−(τᵢ + Σⱼ wᵢⱼ xⱼ))]</div><p>Lowering τᵢ reduces activation, matching the NIRA activation-parameter convention. Each update chooses one node uniformly at random. This single-site Gibbs rule has stationary probability:</p><div class="formula">P(x) ∝ exp(Σᵢ τᵢ xᵢ + Σᵢ&lt;ⱼ wᵢⱼ xᵢ xⱼ)</div><p>With nine binary nodes there are 512 states. We propagate probability across all states for 54 updates to calculate the six-sweep outlook exactly. A node intervention moves the current state only; an edge or field intervention changes the transition probabilities.</p><p>This is inspired by Cramer et al.’s dynamic framework, using asynchronous updates consistent with the joint Ising distribution rather than reproducing their synchronous update rule. The supplied Epskamp chapter uses −1/+1 coding in Equation 8; our parameters are defined directly in 0/1 coding and are not copied across conventions.</p></div></details>
-    <details><summary>The continuous-time model</summary><div class="model-details"><p>Park, Waldorp &amp; Vasconcelos (2026), Equation 2, with f(s) = s²:</p><div class="formula">dsᵢ = sᵢ(1 − sᵢ)[βᵢ + αᵢᵢsᵢ + (1 + δᵢsᵢ²) Σⱼ≠ᵢ αⱼᵢsⱼ] dt + σᵢ dWᵢ</div><p>Arrows show source → target influences from Appendix A4. Self-feedback αᵢᵢ = 0.30 is shown as a loop at each node, with a 1-coin intervention to lower one coefficient to 0.10; δᵢ = 9.50 is the base setting in Table 3. Baseline β uses the normal-period values in Table 2. Independent additive Gaussian noise and reflecting boundaries keep intensities between 0 and 1. The simulation uses Euler–Maruyama integration with Δt = 0.02.</p><p>For this game we choose an initial intensity of 0.92, noise strength σ = 0.10, a field reduction of 0.25, and a green band at ≤ 0.10. A one-time node intervention subtracts 0.25 from intensity, with a floor of 0.10; for example, 0.90 becomes 0.65. It does not guarantee a green node. These are game settings, rather than a reproduction of the paper’s shock experiment. Intensities can recover or rebound; there is no imposed decay. Directed coupling makes this a different model from the Ising network. Its forecasts are simulation estimates and do not use the Ising equilibrium formula.</p></div></details>
-    <section class="references"><h3>Ideas behind the game</h3><p>Park, Waldorp &amp; Vasconcelos (2026). <em>A Mechanistic Model of Symptom Dynamics: Implications for Statistical Network Analyses.</em> Multivariate Behavioral Research. DOI: 10.1080/00273171.2026.2710730. Equations 1–2, Tables 2–3, Appendix A4 &amp; F.</p><p>Borsboom (2017). <em>A network theory of mental disorders.</em> World Psychiatry, 16, 5–13. DOI: 10.1002/wps.20375.</p><p>Cramer et al. (2016). <em>Major Depression as a Complex Dynamic System.</em> PLOS ONE, 11, e0167490. DOI: 10.1371/journal.pone.0167490.</p><p>Epskamp, Maris, Waldorp &amp; Borsboom. <em>Network Psychometrics.</em> Supplied chapter, arXiv:1609.02818v2.</p><p>Lunansky et al. <em>Intervening on psychopathology networks: Evaluating intervention targets through simulations.</em> Methods. Supplied NIRA paper.</p></section>
+    <div class="learning-grid"><section><span class="lesson-number">01</span><h3>Change a state</h3><p>Choose a reduction of 0–100 percentage points. A symptom’s intensity drops once, stopping at 10%. It remains free to rise or fade; its parameters stay the same.</p></section><section><span class="lesson-number">02</span><h3>Change a disposition</h3><p>Lower baseline drive β by 0–1.50, or reduce self-feedback by 0–100% of its current strength. Both parameter changes last for this round. They do not reset intensity.</p></section><section><span class="lesson-number">03</span><h3>Change a connection</h3><p>Weaken a selected arrow by 0–100% of its current strength. At 100% its weight becomes zero. Only that direction changes. Repeated percentage reductions act on the remaining weight.</p></section></div>
+    <section class="rules-section"><h3>Explore intervention strength</h3><p>Each intervention card has its own slider. The selected target shows the exact before-and-after values before you spend a coin. Zero strength cannot be purchased. For example, a 50% reduction changes an edge from 0.20 to 0.10; another 50% reduction changes it to 0.05.</p><p><strong>All interventions cost 1 coin at any strength</strong>, with six coins per round. This lets you explore a range of doses. These costs and slider ranges are game settings, not evidence that different interventions are equally powerful or equally costly in practice.</p><h3>What counts as a win?</h3><p>Get all nine intensities ≤ 10% at the same time to earn the Loop Breaker award. This green band is a game rule. Treatments are followed by up to 20 model-time units. Watch +10 lets time pass for free. Pause and Resume control playback. Time pauses between moves; units are dimensionless model time.</p><p>Forecasts cost 1 coin and estimate all-green probability <strong>at 40 model-time units</strong> using 256 simulated paths per scenario, also showing average intensity. A forecast is tied to its target and slider strength. Changing strength shows a different forecast; returning to a purchased setting is free until treatment or time advances. Zero successes is not proof of impossibility.</p><p>Undo costs an additional coin. It restores the last action, model, clock, forecasts and random sequence. Earlier spending stays spent. Restart reuses the same random sequence; slider settings are retained so you can compare strategies.</p></section>
+    <details><summary>The continuous-time model</summary><div class="model-details"><p>Park, Waldorp &amp; Vasconcelos (2026), Equation 2, with f(s) = s²:</p><div class="formula">dsᵢ = sᵢ(1 − sᵢ)[βᵢ + αᵢᵢsᵢ + (1 + δᵢsᵢ²) Σⱼ≠ᵢ αⱼᵢsⱼ] dt + σᵢ dWᵢ</div><p>Directed influences follow Appendix A4. Self-feedback starts at αᵢᵢ = 0.30; δᵢ = 9.50 uses the base setting in Table 3. Baseline β uses Table 2’s normal-period values. Numerical integration uses reflected Euler–Maruyama with Δt = 0.02 and independent additive Gaussian noise.</p><p>The game starts at intensity 0.92 with σ = 0.10. These numerical settings, slider ranges and the green band are illustrative. No decay is imposed. Changes to states act once; changes to parameters last for the round.</p></div></details>
+    <section class="references"><h3>Ideas behind the game</h3><p>Park, Waldorp &amp; Vasconcelos (2026). <em>A Mechanistic Model of Symptom Dynamics: Implications for Statistical Network Analyses.</em> Multivariate Behavioral Research. <a href="https://doi.org/10.1080/00273171.2026.2710730">Article</a>.</p><p>Borsboom (2017). <em>A network theory of mental disorders.</em> World Psychiatry, 16, 5–13. <a href="https://doi.org/10.1002/wps.20375">Article</a>.</p></section>
     <button id="back-to-game" class="primary-button" type="button">Back to the network <span aria-hidden="true">↗</span></button>
   </div></dialog>
 <script>
-(function (root) {
-  'use strict';
-
-  const N = 9;
-  const SIZE = 1 << N;
-  const symptoms = [
+// Presentation labels and positions for the Park depression network.
+window.LoopSymptoms = { symptoms: [
     { id: 'mood', name: 'Depressed mood', short: 'Low mood', x: 350, y: 95 },
     { id: 'interest', name: 'Loss of interest or pleasure', short: 'Loss of interest', x: 530, y: 160 },
     { id: 'sleep', name: 'Sleep disturbance', short: 'Sleep problems', x: 170, y: 180 },
@@ -435,135 +451,7 @@
     { id: 'psychomotor', name: 'Psychomotor agitation or slowing', short: 'Agitation / slowing', x: 560, y: 465 },
     { id: 'appetite', name: 'Appetite or weight change', short: 'Appetite changes', x: 170, y: 450 },
     { id: 'death', name: 'Recurrent thoughts of death', short: 'Thoughts of death', x: 365, y: 510 }
-  ];
-  // Illustrative weights, not an empirical fit or a reproduction of the 14-node study.
-  const baseEdges = [
-    [0, 1, 1.9], [0, 2, 1.6], [0, 5, 2.0], [0, 8, 1.5],
-    [1, 3, 1.8], [1, 5, 1.4], [2, 3, 2.2], [2, 7, 1.5],
-    [3, 4, 2.0], [3, 7, 1.6], [4, 5, 1.7], [4, 6, 1.9],
-    [5, 8, 2.1], [6, 8, 1.5], [6, 7, 1.4]
-  ];
-  const population = new Uint8Array(SIZE);
-  for (let s = 1; s < SIZE; s++) population[s] = population[s >> 1] + (s & 1);
-  const logistic = x => x >= 0 ? 1 / (1 + Math.exp(-x)) : Math.exp(x) / (1 + Math.exp(x));
-  const isOn = (state, node) => Boolean(state & (1 << node));
-  const activeCount = state => population[state];
-
-  function createModel() {
-    const edges = baseEdges.map(([a, b, weight]) => ({ a, b, weight, removed: false }));
-    const thresholds = Array(N).fill(-0.18);
-    edges.forEach(({ a, b, weight }) => { thresholds[a] -= weight / 2; thresholds[b] -= weight / 2; });
-    return { edges, thresholds, fieldDoses: Array(N).fill(0) };
-  }
-
-  function probabilityOn(model, state, node) {
-    let input = model.thresholds[node];
-    for (const e of model.edges) {
-      if (e.removed) continue;
-      if (e.a === node && isOn(state, e.b)) input += e.weight;
-      else if (e.b === node && isOn(state, e.a)) input += e.weight;
-    }
-    return logistic(input);
-  }
-
-  // Random-scan, single-site Gibbs dynamics. This has the joint Ising law
-  // exp(sum tau_i*x_i + sum w_ij*x_i*x_j)/Z as its stationary distribution.
-  function transitionKernel(model) {
-    const kernel = new Float64Array(SIZE * N);
-    for (let s = 0; s < SIZE; s++) for (let i = 0; i < N; i++) {
-      const p = probabilityOn(model, s, i);
-      kernel[s * N + i] = (isOn(s, i) ? 1 - p : p) / N;
-    }
-    return kernel;
-  }
-
-  function advanceDistribution(distribution, kernel, updates) {
-    let current = Float64Array.from(distribution);
-    for (let t = 0; t < updates; t++) {
-      const next = new Float64Array(SIZE);
-      for (let s = 0; s < SIZE; s++) {
-        const mass = current[s];
-        if (!mass) continue;
-        let stay = 1;
-        for (let i = 0; i < N; i++) {
-          const flip = kernel[s * N + i];
-          next[s ^ (1 << i)] += mass * flip;
-          stay -= flip;
-        }
-        next[s] += mass * stay;
-      }
-      current = next;
-    }
-    return current;
-  }
-
-  function summarize(distribution) {
-    let healthyProbability = 0;
-    let expectedActive = 0;
-    const marginals = Array(N).fill(0);
-    for (let s = 0; s < SIZE; s++) {
-      const p = distribution[s];
-      if (s === 0) healthyProbability += p;
-      expectedActive += p * population[s];
-      for (let i = 0; i < N; i++) if (isOn(s, i)) marginals[i] += p;
-    }
-    return { healthyProbability, expectedActive, marginals };
-  }
-
-  function forecast(model, state, sweeps = 6, kernel = transitionKernel(model)) {
-    const distribution = new Float64Array(SIZE);
-    distribution[state] = 1;
-    return summarize(advanceDistribution(distribution, kernel, sweeps * N));
-  }
-
-  function equilibrium(model) {
-    const logWeights = new Float64Array(SIZE);
-    for (let s = 0; s < SIZE; s++) {
-      let weight = 0;
-      for (let i = 0; i < N; i++) if (isOn(s, i)) weight += model.thresholds[i];
-      for (const e of model.edges) if (!e.removed && isOn(s, e.a) && isOn(s, e.b)) weight += e.weight;
-      logWeights[s] = weight;
-    }
-    const max = Math.max(...logWeights);
-    const probabilities = Float64Array.from(logWeights, x => Math.exp(x - max));
-    const z = probabilities.reduce((sum, p) => sum + p, 0);
-    return Float64Array.from(probabilities, p => p / z);
-  }
-
-  function randomGenerator(seed = 271828) {
-    let value = seed >>> 0;
-    return () => {
-      value += 0x6D2B79F5;
-      let t = value;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  function sampleSweep(model, state, random) {
-    let next = state;
-    for (let t = 0; t < N; t++) {
-      const node = Math.floor(random() * N);
-      if (random() < probabilityOn(model, next, node)) next |= 1 << node;
-      else next &= ~(1 << node);
-    }
-    return next;
-  }
-
-  function intervene(model, state, type, target) {
-    if (type === 'node') return state & ~(1 << target);
-    if (type === 'edge') model.edges[target].removed = true;
-    if (type === 'field') { model.thresholds[target] -= 1.5; model.fieldDoses[target]++; }
-    return state;
-  }
-
-  const api = { N, SIZE, symptoms, baseEdges, logistic, isOn, activeCount, createModel,
-    probabilityOn, transitionKernel, advanceDistribution, summarize, forecast,
-    equilibrium, randomGenerator, sampleSweep, intervene };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.LoopModel = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+  ] };
 
 </script>
 <script>
@@ -651,14 +539,25 @@
     }
     return next;
   }
-  function intervene(model, state, type, target) {
+  const interventionDefaults = Object.freeze({ node: .25, field: .25, self: .50, edge: .25 });
+  function intervene(model, state, type, target, magnitude = interventionDefaults[type]) {
+    if (!Object.hasOwn(interventionDefaults, type)) throw new Error('Unknown intervention type.');
+    const limit = type === 'field' ? 1.5 : 1;
+    if (!Number.isFinite(magnitude) || magnitude < 0 || magnitude > limit) throw new RangeError('Intervention magnitude is outside its supported range.');
+    const count = type === 'edge' ? model.edges.length : N;
+    if (!Number.isInteger(target) || target < 0 || target >= count) throw new RangeError('Invalid intervention target.');
     const next = [...state];
+    if (magnitude === 0) return next;
     if (type === 'node' && next[target] > settings.greenLimit) {
-      next[target] = Math.max(settings.greenLimit, next[target] - settings.nodeReduction);
-    } // one-time reduction; subsequent dynamics are never clamped
-    if (type === 'self') model.self[target] = Math.min(model.self[target], .10);
-    if (type === 'field') { model.thresholds[target] -= settings.fieldDose; model.fieldDoses[target]++; }
-    if (type === 'edge') model.edges[target].removed = true;
+      next[target] = Math.max(settings.greenLimit, next[target] - magnitude);
+    } // one-time state reduction; subsequent dynamics are never clamped
+    if (type === 'self') model.self[target] *= 1 - magnitude;
+    if (type === 'field') { model.thresholds[target] -= magnitude; model.fieldDoses[target]++; }
+    if (type === 'edge') {
+      const edge = model.edges[target];
+      edge.weight *= 1 - magnitude;
+      edge.removed = edge.weight === 0;
+    }
     return next;
   }
   function trajectory(model, state, random, duration, stopAtGreen = false) {
@@ -678,9 +577,9 @@
   }
   // A fixed-horizon Monte Carlo estimate; separate, paired seeds for the two
   // scenarios reduce comparison noise and never consume the player's RNG.
-  function forecast(model, state, type, target, paths = settings.forecastPaths) {
+  function forecast(model, state, type, target, paths = settings.forecastPaths, magnitude = interventionDefaults[type]) {
     const altered = cloneModel(model);
-    const switched = intervene(altered, state, type, target);
+    const switched = intervene(altered, state, type, target, magnitude);
     let baseline = 0, projected = 0, baselineMean = 0, projectedMean = 0;
     for (let path = 0; path < paths; path++) {
       const seed = (73471 + path * 104729) >>> 0;
@@ -699,7 +598,7 @@
   }
   const api = { N, settings, paperOrder, gameOrder, matrix, beta, createModel,
     cloneModel, initialState, isOn, activeCount, isWon, mean, reflect, drift,
-    randomGenerator, step, intervene, trajectory, forecast };
+    randomGenerator, step, interventionDefaults, intervene, trajectory, forecast };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LoopDynamics = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -708,16 +607,16 @@
 <script>
 (function () {
   'use strict';
-  const I = window.LoopModel;
+  const presentation = window.LoopSymptoms;
   const D = window.LoopDynamics;
-  let modelMode = window.location.hash === '#dynamics' ? 'dynamics' : 'ising';
-  let M = modelMode === 'dynamics' ? D : I;
-  const continuous = () => modelMode === 'dynamics';
   const $ = id => document.getElementById(id);
   const svgNS = 'http://www.w3.org/2000/svg';
   const budget = 6;
-  const isingTreatmentCosts = Object.freeze({ node: 1, self: 1, edge: 3, field: 2 });
-  const treatmentCost = actionType => continuous() ? 1 : isingTreatmentCosts[actionType];
+  const treatmentCost = () => 1;
+  // Each slider retains its setting when switching intervention types.
+  const magnitudes = { node: .25, self: .50, field: .25, edge: .25 };
+  const magnitudeLabel = (actionType, amount) => actionType === 'field' ? `β −${amount.toFixed(2)}` : actionType === 'node' ? `${Math.round(amount * 100)} percentage points` : `${Math.round(amount * 100)}% of current strength`;
+  const coefficient = value => value.toFixed(4).replace(/0+$/, '').replace(/\.$/, '.0');
   const forecastCost = 1;
   const undoCost = 1;
   const seed = 271828;
@@ -725,10 +624,10 @@
   const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, reducedMotion ? 450 : milliseconds));
   const percent = p => `${Math.round(p * 100)}%`;
   const initialMessages = {
-    node: 'Click an active symptom. Switching it off gives the system a push, but does not change its connections.',
-    edge: 'Click a connection between two symptoms. Removing it breaks this direct influence in both directions for the rest of the round.',
-    field: 'Click any symptom. Lowering its activation parameter makes it less likely to turn on for the rest of the round.',
-    self: 'Choose a symptom or its loop. Lower self-feedback from 0.30 to 0.10 for this round.'
+    node: 'Choose a symptom above 10%. Set the one-time intensity reduction with its slider.',
+    edge: 'Choose a directed arrow. Set how much of its current strength to remove for the round.',
+    field: 'Choose a symptom. Set how far to lower its baseline drive β for the round.',
+    self: 'Choose a symptom or its loop. Set how much of its current self-feedback to remove for the round.'
   };
 
   let model, state, random, history, ledger, purchased, treatmentVersion;
@@ -771,19 +670,19 @@
     if (actionType === 'wait') return 'Model time';
     if (actionType === 'edge') {
       const e = model.edges[actionTarget];
-      return `${I.symptoms[e.a].short} ${continuous() ? '→' : '↔'} ${I.symptoms[e.b].short}`;
+      return `${presentation.symptoms[e.a].short} → ${presentation.symptoms[e.b].short}`;
     }
-    return I.symptoms[actionTarget].short;
+    return presentation.symptoms[actionTarget].short;
   }
-  function cacheKey() { return `${treatmentVersion}:${type}:${target}`; }
+  function cacheKey() { return `${treatmentVersion}:${type}:${target}:${magnitudes[type]}`; }
   function validTarget() {
-    if (target === null) return false;
-    if (type === 'node') return M.isOn(state, target);
-    if (type === 'self') return continuous() && model.self[target] > .10;
+    if (target === null || magnitudes[type] <= 0) return false;
+    if (type === 'node') return D.isOn(state, target);
+    if (type === 'self') return model.self[target] > 0;
     if (type === 'edge') return !model.edges[target].removed;
     return true;
   }
-  function isWon() { return continuous() ? D.isWon(state) : state === 0; }
+  function isWon() { return D.isWon(state); }
   function coinsSpent() { return ledger.reduce((sum, entry) => sum + entry.cost, 0); }
   function coinsRemaining() { return budget - coinsSpent(); }
   function coinLabel(amount) { return `${amount} ${amount === 1 ? 'coin' : 'coins'}`; }
@@ -811,9 +710,9 @@
   function drawNetwork(previousState = state, interventionTarget = null) {
     const svg = $('network');
     svg.replaceChildren();
-    svg.dataset.state = continuous() ? JSON.stringify(state) : state;
+    svg.dataset.state = JSON.stringify(state);
     svg.classList.toggle('edge-mode', type === 'edge');
-    if (continuous()) {
+    {
       const defs = svgElement('defs', {});
       const marker = svgElement('marker', { id: 'influence-arrow', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto', markerUnits: 'userSpaceOnUse' });
       marker.append(svgElement('path', { d: 'M0 0L10 5L0 10Z', fill: '#587b8e' }));
@@ -823,10 +722,10 @@
     }
     const edgesGroup = svgElement('g', { 'aria-label': 'Symptom connections' });
     model.edges.forEach((edge, index) => {
-      const a = I.symptoms[edge.a], b = I.symptoms[edge.b];
+      const a = presentation.symptoms[edge.a], b = presentation.symptoms[edge.b];
       let coords = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
-      const shape = continuous() ? 'path' : 'line';
-      if (continuous()) {
+      const shape = 'path';
+      {
         const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
         const ux = dx / length, uy = dy / length;
         const bend = model.edges.some(e => e.a === edge.b && e.b === edge.a) ? 22 : 0;
@@ -834,17 +733,18 @@
         const startLength = Math.hypot(cx - a.x, cy - a.y), endLength = Math.hypot(b.x - cx, b.y - cy);
         coords = { d: routedInfluence(edge, a, b) || `M${a.x + (cx - a.x) / startLength * 35},${a.y + (cy - a.y) / startLength * 35} Q${cx},${cy} ${b.x - (b.x - cx) / endLength * 38},${b.y - (b.y - cy) / endLength * 38}` };
       }
-      const active = M.isOn(state, edge.a) && M.isOn(state, edge.b);
+      const active = D.isOn(state, edge.a) && D.isOn(state, edge.b);
       const line = svgElement(shape, { ...coords,
         class: `edge-visible${active ? ' edge-active' : ''}${edge.removed ? ' edge-removed' : ''}${type === 'edge' && target === index ? ' edge-selected' : ''}`,
-        'stroke-width': continuous() ? 1.5 + edge.weight * 5 : 1.6 + edge.weight * 1.2,
-        'data-connection': `${edge.a}:${edge.b}`,
-        ...(continuous() && !edge.removed ? { 'marker-end': 'url(#influence-arrow)' } : {}) });
+        'stroke-width': 1.5 + edge.weight * 5,
+        'data-connection': `${edge.a}:${edge.b}`, 'data-weight': edge.weight,
+        'aria-label': `${a.short} to ${b.short}, strength ${coefficient(edge.weight)}`,
+        ...(!edge.removed ? { 'marker-end': 'url(#influence-arrow)' } : {}) });
       edgesGroup.append(line);
-      if (turnAnimation?.stage === 'applied' && turnAnimation.type === 'edge' && turnAnimation.target === index) {
+      if (turnAnimation?.stage === 'applied' && turnAnimation.type === 'edge' && turnAnimation.target === index && edge.removed) {
         const removal = svgElement(shape, { ...coords, class: 'edge-removal', 'stroke-width': 5 });
         edgesGroup.append(removal);
-        const point = continuous() ? line.getPointAtLength(line.getTotalLength() / 2) : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const point = line.getPointAtLength(line.getTotalLength() / 2);
         const cut = svgElement('g', { transform: `translate(${point.x},${point.y})`, class: 'edge-cut', 'aria-hidden': 'true' });
         cut.append(svgElement('circle', { r: 18 }));
         const symbol = svgElement('text', { x: 0, y: 1 });
@@ -854,7 +754,7 @@
       }
       if (!edge.removed && type === 'edge') {
         const hit = svgElement(shape, { ...coords, class: 'edge-hit', tabindex: '0', role: 'button',
-          'aria-label': continuous() ? `Remove arrow: ${a.short} to ${b.short}` : `Remove connection: ${a.short} and ${b.short}`, 'aria-pressed': target === index,
+          'aria-label': `Weaken arrow: ${a.short} to ${b.short}, weight ${coefficient(edge.weight)}`, 'aria-pressed': target === index,
           'data-edge': index });
         activateWithKeyboard(hit, () => selectTarget(index));
         hit.addEventListener('pointerenter', () => line.classList.add('edge-hover'));
@@ -863,20 +763,20 @@
       }
     });
     svg.append(edgesGroup);
-    if (continuous()) {
+    {
       const loops = svgElement('g', { 'aria-label': 'Self-feedback loops' });
       // Use the free side of each existing node; its position is unchanged.
       const angles = [-145, 0, -155, 165, -90, 0, 0, 180, 180];
-      I.symptoms.forEach((symptom, index) => {
+      presentation.symptoms.forEach((symptom, index) => {
         const angle = angles[index] * Math.PI / 180;
         const point = (radius, offset) => [symptom.x + Math.cos(angle + offset) * radius, symptom.y + Math.sin(angle + offset) * radius];
         const start = point(40, -.46), first = point(88, -.78), second = point(88, .78), end = point(40, .46);
         const selected = type === 'self' && target === index;
-        const loop = svgElement('g', { class: `self-loop${model.self[index] <= .10 ? ' self-loop-lowered' : ''}${selected ? ' self-loop-selected' : ''}`,
-          'data-self-loop': index, 'data-weight': model.self[index].toFixed(2), tabindex: '0', role: 'button',
-          'aria-label': `${symptom.short}: self-feedback ${model.self[index].toFixed(2)}.${model.self[index] <= .10 ? ' Already lowered.' : ' Lower to 0.10 for 1 coin.'}`, 'aria-pressed': selected });
+        const loop = svgElement('g', { class: `self-loop${model.self[index] < .30 ? ' self-loop-lowered' : ''}${selected ? ' self-loop-selected' : ''}`,
+          'data-self-loop': index, 'data-weight': coefficient(model.self[index]), tabindex: '0', role: 'button',
+          'aria-label': `${symptom.short}: self-feedback ${coefficient(model.self[index])}. Select to tune its reduction.`, 'aria-pressed': selected });
         const title = svgElement('title', {});
-        title.textContent = `${symptom.short} · Self-feedback αᵢᵢ = ${model.self[index].toFixed(2)}${model.self[index] <= .10 ? ' · Already lowered' : ' · Lower to 0.10 for 1 coin'}`;
+        title.textContent = `${symptom.short} · Self-feedback αᵢᵢ = ${coefficient(model.self[index])} · Select to tune its reduction`;
         loop.append(title);
         const geometry = { d: `M${start.join(',')} C${first.join(',')} ${second.join(',')} ${end.join(',')}` };
         loop.append(svgElement('path', { ...geometry, class: 'self-loop-path', 'marker-end': 'url(#self-loop-arrow)' }));
@@ -890,12 +790,12 @@
       svg.append(loops);
     }
     const nodesGroup = svgElement('g', { 'aria-label': 'Nine depression symptoms' });
-    I.symptoms.forEach((symptom, index) => {
-      const on = M.isOn(state, index);
-      const changed = on !== M.isOn(previousState, index);
+    presentation.symptoms.forEach((symptom, index) => {
+      const on = D.isOn(state, index);
+      const changed = on !== D.isOn(previousState, index);
       const affected = turnAnimation && turnAnimation.type !== 'edge' && turnAnimation.target === index;
       const applied = affected && turnAnimation.stage === 'applied';
-      const reactivated = affected && turnAnimation.type === 'node' && !applied && (continuous() ? state[index] > turnAnimation.appliedLevel + .005 : on);
+      const reactivated = affected && turnAnimation.type === 'node' && !applied && state[index] > turnAnimation.appliedLevel + .005;
       const node = svgElement('g', { transform: `translate(${symptom.x},${symptom.y})`,
         class: `network-node${on ? '' : ' inactive'}${type !== 'edge' && target === index ? ' selected' : ''}${changed ? ' changed' : ''}${interventionTarget === index ? ' intervened' : ''}${applied ? (turnAnimation.type === 'node' ? ' node-intervention' : ' field-intervention') : ''}${reactivated ? ' reactivated' : ''}`,
         tabindex: type === 'edge' ? '-1' : '0', role: 'button', 'aria-label': `${symptom.name}: ${on ? 'active' : 'inactive'}${model.fieldDoses[index] ? `, ${model.fieldDoses[index]} field shifts` : ''}`,
@@ -926,7 +826,7 @@
         const callout = svgElement('g', { class: `action-callout${reactivated ? ' reactivation-callout' : ''}`, 'aria-hidden': 'true' });
         callout.append(svgElement('rect', { x: -75, y: -69, width: 150, height: 25, rx: 12.5 }));
         const text = svgElement('text', { x: 0, y: -56 });
-        text.textContent = applied ? (turnAnimation.type === 'node' ? continuous() ? `${percent(turnAnimation.beforeLevel)} → ${percent(turnAnimation.appliedLevel)}` : '✓ SWITCHED OFF' : turnAnimation.type === 'self' ? '↻ SELF-FEEDBACK 0.10' : '↓ FIELD LOWERED') : reactivated ? continuous() ? '↑ RISING AGAIN' : '↻ REACTIVATED' : continuous() ? 'STILL REDUCED' : 'STILL INACTIVE';
+        text.textContent = applied ? (turnAnimation.type === 'node' ? `${percent(turnAnimation.beforeLevel)} → ${percent(turnAnimation.appliedLevel)}` : turnAnimation.type === 'self' ? '↻ FEEDBACK LOWERED' : '↓ FIELD LOWERED') : reactivated ? '↑ RISING AGAIN' : 'STILL REDUCED';
         callout.append(text);
         node.append(callout);
       }
@@ -934,7 +834,7 @@
       nodesGroup.append(node);
     });
     svg.append(nodesGroup);
-    if (continuous()) updateDynamicVisuals();
+    updateDynamicVisuals();
   }
 
   function levelColour(level) {
@@ -952,8 +852,8 @@
       const index = Number(node.dataset.node), level = state[index], green = !D.isOn(state, index);
       node.classList.toggle('inactive', green);
       node.dataset.level = level.toFixed(6);
-      node.setAttribute('aria-label', `${I.symptoms[index].name}: ${(level * 100).toFixed(1)}% intensity${green ? ', green' : ''}${model.fieldDoses[index] ? `, ${model.fieldDoses[index]} field shifts` : ''}`);
-      node.querySelector('title').textContent = `${I.symptoms[index].name} · ${(level * 100).toFixed(1)}% · ${green ? 'Green' : drift[index] < -.002 ? 'Fading' : drift[index] > .002 ? 'Rising' : 'Steady'}`;
+      node.setAttribute('aria-label', `${presentation.symptoms[index].name}: ${(level * 100).toFixed(1)}% intensity${green ? ', green' : ''}${model.fieldDoses[index] ? `, ${model.fieldDoses[index]} field shifts` : ''}`);
+      node.querySelector('title').textContent = `${presentation.symptoms[index].name} · ${(level * 100).toFixed(1)}% · ${green ? 'Green' : drift[index] < -.002 ? 'Fading' : drift[index] > .002 ? 'Rising' : 'Steady'}`;
       node.querySelector('.node-body').style.fill = levelColour(level);
       const rounded = Math.round(level * 100);
       node.querySelector('.node-symbol').textContent = !green && rounded === 10 ? '>10%' : `${rounded}%`;
@@ -970,7 +870,6 @@
   }
 
   function renderTime() {
-    if (!continuous()) return;
     const running = phase === 'busy' && turnAnimation?.stage === 'response';
     $('model-time').textContent = `t = ${modelTime.toFixed(1)}`;
     $('time-status').textContent = phase === 'won' ? 'All green · clock stopped' : phase === 'exhausted' ? 'Round complete' : running ? animationPaused ? 'Paused · resume to continue' : 'Time is passing' : phase === 'busy' ? 'Move applied · time paused' : 'Paused · choose a move';
@@ -987,27 +886,14 @@
   }
 
   function renderModelChoice() {
-    const dynamic = continuous();
-    document.body.classList.toggle('continuous-model', dynamic);
-    document.querySelectorAll('[data-model]').forEach(button => {
-      button.setAttribute('aria-pressed', String(button.dataset.model === modelMode));
-      button.disabled = phase === 'busy';
-    });
-    document.querySelector('[data-type="self"]').hidden = !dynamic;
-    $('model-summary').textContent = dynamic ? 'Park, Waldorp & Vasconcelos · Gradual change, self feedback and directed influences.' : 'Symptoms switch on or off. Chance shapes the response.';
-    $('time-panel').hidden = !dynamic;
-    $('binary-key').hidden = dynamic;
-    $('continuous-key').hidden = !dynamic;
-    $('activity-label').textContent = dynamic ? 'SYMPTOMS ABOVE 10%' : 'ACTIVE SYMPTOMS';
-    $('activity-goal').textContent = dynamic ? 'All nine at 10% or below to win.' : 'Switch off every symptom to win.';
-    $('budget-costs').textContent = dynamic ? 'Every intervention costs 1 coin.' : 'Node: 1 · field: 2 · edge: 3 coins.';
-    $('timing-note').textContent = dynamic ? 'Watch up to 20 model-time units after treatment. All nine at ≤ 10% ends the round.' : 'The network responds for up to two sweeps. All nine green ends the round.';
-    document.querySelector('[data-type="field"] .intervention-copy > span').textContent = dynamic ? `Lower baseline drive β by ${D.settings.fieldDose.toFixed(2)} for this round.` : 'Make a symptom less likely to activate.';
-    document.querySelector('[data-type="node"] .intervention-copy > strong').firstChild.textContent = dynamic ? 'Reduce symptom intensity ' : 'Switch off a node ';
-    document.querySelector('[data-type="node"] .intervention-copy > span').textContent = dynamic ? 'Lower by 25 percentage points, stopping at 10%.' : 'A one-time push. It can turn back on.';
-    document.querySelector('.node-icon path').setAttribute('d', dynamic ? 'M4 5v14M10 9v10M16 13v6M3 19h18' : 'M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0');
-    document.querySelector('[data-type="edge"] .intervention-copy > span').textContent = dynamic ? 'Remove one influence between symptoms.' : 'Break one connection for this round.';
-    document.querySelector('.edge-icon').textContent = dynamic ? '→' : '↔';
+    document.body.classList.add('continuous-model');
+    $('model-summary').textContent = 'Park, Waldorp & Vasconcelos · Continuous symptom dynamics, self-feedback and directed influences.';
+    $('time-panel').hidden = false;
+    $('continuous-key').hidden = false;
+    $('activity-label').textContent = 'SYMPTOMS ABOVE 10%';
+    $('activity-goal').textContent = 'All nine at 10% or below to win.';
+    $('budget-costs').textContent = 'Every intervention costs 1 coin, at any strength.';
+    $('timing-note').textContent = 'Watch up to 20 model-time units after treatment. All nine at ≤ 10% ends the round.';
   }
 
   function renderStats() {
@@ -1018,16 +904,16 @@
     coins.replaceChildren();
     coins.setAttribute('aria-label', `${remaining} coins remaining`);
     for (let i = 0; i < budget; i++) coins.append(element('span', `coin${i >= remaining ? ' spent' : ''}`));
-    const count = M.activeCount(state);
+    const count = D.activeCount(state);
     $('active-count').replaceChildren(document.createTextNode(String(count)), element('span', 'metric-muted', ' / 9'));
     $('state-tag').textContent = count === 0 ? 'All green' : count <= 2 ? 'Almost there' : count <= 5 ? 'Changing' : 'High activity';
     $('state-tag').classList.toggle('low', count <= 2);
-    const green = M.N - count;
-    $('recovery-count').replaceChildren(document.createTextNode(String(green)), element('span', 'metric-muted', ` / ${M.N}`));
-    $('recovery-fill').style.width = `${green / M.N * 100}%`;
+    const green = D.N - count;
+    $('recovery-count').replaceChildren(document.createTextNode(String(green)), element('span', 'metric-muted', ` / ${D.N}`));
+    $('recovery-fill').style.width = `${green / D.N * 100}%`;
     document.querySelector('.outlook-track').setAttribute('aria-valuenow', String(green));
     $('move-count').textContent = `${spent} ${spent === 1 ? 'coin' : 'coins'} spent`;
-    $('network-badge').textContent = phase === 'busy' ? (turnAnimation?.stage === 'applied' ? 'MOVE APPLIED' : continuous() ? animationPaused ? 'TIME PAUSED' : 'NETWORK EVOLVING' : `RESPONSE · ${turnAnimation?.sweep || 1} / 2`) : phase === 'won' ? 'LOOP BROKEN' : phase === 'exhausted' ? 'ROUND COMPLETE' : 'YOUR MOVE';
+    $('network-badge').textContent = phase === 'busy' ? (turnAnimation?.stage === 'applied' ? 'MOVE APPLIED' : animationPaused ? 'TIME PAUSED' : 'NETWORK EVOLVING') : phase === 'won' ? 'LOOP BROKEN' : phase === 'exhausted' ? 'ROUND COMPLETE' : 'YOUR MOVE';
     document.body.classList.toggle('busy', phase === 'busy');
     $('restart').disabled = phase === 'busy';
     $('undo').disabled = !history.length || phase === 'busy' || remaining < undoCost;
@@ -1038,20 +924,18 @@
   function renderForecast() {
     const area = $('forecast-result');
     const cached = validTarget() ? purchased.get(cacheKey()) : undefined;
-    area.replaceChildren();
-    area.hidden = !cached;
+    area.replaceChildren(); area.hidden = !cached;
     if (!cached) return;
-    area.append(element('p', 'forecast-title', 'YOUR PURCHASED FORECAST'));
+    area.append(element('p', 'forecast-title', `FORECAST · ${magnitudeLabel(type, magnitudes[type])}`));
     const comparison = element('div', 'forecast-comparison');
     for (const [label, probability] of [['Without this move', cached.baseline], ['With this move', cached.projected]]) {
       const column = element('div');
       column.append(element('strong', '', percent(probability)), element('span', '', label));
       comparison.append(column);
     }
-    if (continuous()) {
-      const levels = element('p', 'forecast-levels', `Expected average intensity: ${percent(cached.baselineMean)} → ${percent(cached.projectedMean)} with this move.`);
-      area.append(comparison, levels, element('p', '', `Estimated chance of all nine intensities being ≤ 10% at t + ${D.settings.forecastTime}. ${cached.paths} simulated paths per scenario; approximate, not a promise. Zero means no successes in this sample. Treatment costs ${coinLabel(treatmentCost(type))}.`));
-    } else area.append(comparison, element('p', '', `Chance of all nine nodes being green after six sweeps. A probability, not a promise. Applying this treatment costs ${coinLabel(treatmentCost(type))}.`));
+    area.append(comparison,
+      element('p', 'forecast-levels', `Expected average intensity: ${percent(cached.baselineMean)} → ${percent(cached.projectedMean)} with this move.`),
+      element('p', '', `Estimated all-green probability at t + ${D.settings.forecastTime}, using ${cached.paths} simulated paths per scenario. This forecast applies to the selected strength. Zero successes does not prove impossibility.`));
   }
 
   function renderSelection() {
@@ -1059,96 +943,83 @@
       const selected = button.dataset.type === type;
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-pressed', String(selected));
-      button.disabled = phase === 'busy' || phase === 'won';
-      button.querySelector('.intervention-price').textContent = coinLabel(treatmentCost(button.dataset.type));
+      button.disabled = phase !== 'playing';
     });
-    const price = treatmentCost(type);
-    const remaining = coinsRemaining();
-    $('treatment-cost').textContent = String(price);
+    document.querySelectorAll('[data-magnitude]').forEach(slider => {
+      const actionType = slider.dataset.magnitude;
+      slider.disabled = phase !== 'playing';
+      $('magnitude-' + actionType + '-value').textContent = magnitudeLabel(actionType, magnitudes[actionType]);
+      slider.setAttribute('aria-valuetext', magnitudeLabel(actionType, magnitudes[actionType]));
+    });
+    const amount = magnitudes[type], remaining = coinsRemaining();
     const hasTarget = target !== null;
-    $('target-kicker').textContent = hasTarget ? (type === 'edge' ? 'SELECTED CONNECTION' : 'SELECTED SYMPTOM') : (type === 'edge' ? 'SELECT A CONNECTION' : 'SELECT A SYMPTOM');
+    $('target-kicker').textContent = type === 'edge' ? 'SELECTED CONNECTION' : 'SELECTED SYMPTOM';
     $('target-name').textContent = hasTarget ? targetName(type, target) : 'Where will you intervene?';
-    let description = initialMessages[type];
-    if (continuous()) description = type === 'node' ? 'Choose a symptom above 10%. Reduce its intensity by 25 percentage points, with a floor of 10%, then watch it evolve.' : type === 'edge' ? 'Choose an arrow between symptoms. Remove only that direction of influence for this round.' : type === 'self' ? initialMessages.self : 'Choose a symptom. Lower its baseline activation drive β for this round.';
-    let detail = '';
+    let description = initialMessages[type], detail = '';
     if (hasTarget) {
       if (type === 'node') {
-        description = M.isOn(state, target) ? continuous() ? `Current intensity: ${(state[target] * 100).toFixed(1)}%. Reduce it by 25 percentage points, stopping at 10%. This is a one-time push; intensity remains free to rise or fade as time passes.` : 'Switch this symptom off once. It will be free to reactivate when the network evolves.' : continuous() ? 'This symptom is already in the green band (≤ 10%). Choose a higher-intensity symptom or try another intervention.' : 'This symptom is already inactive. Choose an active symptom to switch off, or try a field intervention.';
-        detail = `One-time state change · ${coinLabel(price)}`;
+        const after = D.intervene(D.cloneModel(model), state, type, target, amount)[target];
+        description = D.isOn(state, target) ? `Intensity: ${percent(state[target])} → ${percent(after)}. Reduce by up to ${Math.round(amount * 100)} percentage points, stopping at 10%. This changes its state once; it can rise or fade again.` : 'This symptom is already green (≤ 10%). Choose a symptom above 10%.';
       } else if (type === 'edge') {
-        description = continuous() ? 'Remove this arrow only, from source to target. A reverse arrow, if present, and other paths stay in place.' : 'Remove this connection in both directions. The two symptoms can still influence each other through other paths.';
-        detail = `Lasts for this round · ${coinLabel(price)}`;
+        const before = model.edges[target].weight;
+        description = `Arrow strength: ${coefficient(before)} → ${coefficient(before * (1 - amount))}. Weaken this directed influence by ${Math.round(amount * 100)}% of its current strength. At 100%, remove it. A reverse arrow is separate.`;
       } else if (type === 'self') {
-        description = model.self[target] > .10 ? `Lower this symptom’s self-feedback αᵢᵢ from ${model.self[target].toFixed(2)} to 0.10. This weakens self-reinforcement without setting its intensity.` : 'This loop is already at 0.10. Choose another symptom or a different intervention.';
-        detail = `Self-feedback: ${model.self[target].toFixed(2)} · Lasts for this round · ${coinLabel(price)}`;
+        const before = model.self[target];
+        description = `Self-feedback: ${coefficient(before)} → ${coefficient(before * (1 - amount))}. Reduce by ${Math.round(amount * 100)}% of its current strength. Its intensity does not change immediately.`;
       } else {
-        description = continuous() ? `Lower β by ${D.settings.fieldDose} (currently ${model.thresholds[target].toFixed(2)}). This changes the symptom’s future rate of change, rather than setting its intensity.` : 'Lower this symptom’s activation parameter. Its tendency to switch on decreases, but its current state is not forced to change.';
-        detail = `Lasts for this round · ${model.fieldDoses[target]} previous ${model.fieldDoses[target] === 1 ? 'shift' : 'shifts'} · ${coinLabel(price)}`;
+        description = `Baseline drive β: ${coefficient(model.thresholds[target])} → ${coefficient(model.thresholds[target] - amount)}. Lower by ${amount.toFixed(2)} without resetting its current intensity.`;
       }
+      detail = `${type === 'node' ? 'One-time state change' : 'Lasts for this round'} · 1 coin`;
     }
     if (phase === 'busy' && turnAnimation) {
       $('target-kicker').textContent = turnAnimation.stage === 'applied' ? 'YOUR MOVE HAS BEEN APPLIED' : 'NOW THE NETWORK RESPONDS';
       if (turnAnimation.stage === 'applied') {
-        description = type === 'node' ? continuous() ? `Intensity was reduced from ${percent(turnAnimation.beforeLevel)} to ${percent(turnAnimation.appliedLevel)}. Time is paused briefly to show your move; intensity can still rise or fade.` : 'This symptom is now off. Your move registered. Next, its neighbours will have a chance to reactivate it.' : type === 'edge' ? 'This connection has been removed. Next, watch how the network responds without this direct influence.' : type === 'self' ? 'Self-feedback is now 0.10. Its current intensity was not reset. Watch how the weaker self-reinforcement changes the response.' : 'The activation field has been lowered. The symptom is less likely to switch on; its current state is not forced to change.';
-      } else description = type === 'node' && M.isOn(state, target) ? 'The symptom has reactivated after your move. It was successfully switched off; the network then turned it back on.' : `The intervention was applied. You are now watching the network’s response: sweep ${turnAnimation.sweep} of 2.`;
-      detail = `${coinLabel(price)} spent · Treatment applied`;
-    }
-    if (continuous() && phase === 'busy' && turnAnimation?.stage === 'response') {
-      description = animationPaused ? 'The clock and intensities are paused. Resume to continue watching the same response.' : 'Intensities are evolving under the model. Watch the percentages, colours and clock as symptoms fade or rebound.';
-      detail = `t = ${modelTime.toFixed(1)} · ${turnAnimation.type === 'wait' ? 'No treatment or coin charge' : 'Treatment applied'}`;
+        description = turnAnimation.description;
+        detail = '1 coin spent · Time paused to show your move';
+      } else {
+        description = animationPaused ? 'The clock and intensities are paused. Resume to continue the same response.' : 'Watch symptoms fade or rebound under the changed model.';
+        detail = `t = ${modelTime.toFixed(1)} · ${turnAnimation.type === 'wait' ? 'No treatment or coin charge' : 'Treatment applied'}`;
+      }
     }
     if (phase === 'won') {
       $('target-kicker').textContent = 'ROUND COMPLETE';
       $('target-name').textContent = 'All nine nodes are green';
-      description = coinsRemaining() >= undoCost ? 'You earned the Loop Breaker award. Replay to try a cheaper path, or spend 1 coin to undo your final move.' : 'You earned the Loop Breaker award. The round is complete. Play again to try a different path.';
-      detail = `${coinLabel(coinsSpent())} spent · ${budget - coinsSpent()} saved`;
+      description = 'You earned the Loop Breaker award. Replay to explore another strategy.';
+      detail = `${coinLabel(coinsSpent())} spent · ${remaining} saved`;
     }
     $('target-description').textContent = description;
-    $('target-detail').textContent = detail;
-    $('target-detail').hidden = !detail;
+    $('target-detail').textContent = detail; $('target-detail').hidden = !detail;
     const enabled = validTarget() && phase === 'playing';
-    $('apply').disabled = !enabled || remaining < price;
-    $('apply-label').textContent = phase === 'busy' ? (turnAnimation?.stage === 'applied' ? '✓ Move applied' : 'Network responding…') : phase === 'won' ? 'Loop broken' : phase === 'exhausted' ? 'No coins left' : !validTarget() ? (type === 'self' && target !== null ? 'Loop already at 0.10' : 'Select a target') : remaining < price ? `Need ${coinLabel(price)}` : type === 'node' ? continuous() ? 'Reduce intensity' : 'Switch symptom off' : type === 'edge' ? 'Remove connection' : type === 'self' ? 'Lower loop to 0.10' : 'Shift this field';
+    $('apply').disabled = !enabled || remaining < 1;
+    $('apply-label').textContent = phase === 'busy' ? 'Network responding…' : phase === 'won' ? 'Loop broken' : phase === 'exhausted' ? 'No coins left' : amount <= 0 ? 'Choose a strength above zero' : !validTarget() ? 'Select an eligible target' : type === 'node' ? 'Reduce intensity' : type === 'edge' ? (amount === 1 ? 'Remove arrow' : 'Weaken arrow') : type === 'self' ? 'Reduce self-feedback' : 'Lower baseline drive';
     const cached = purchased.has(cacheKey());
     $('buy-forecast').disabled = !enabled || remaining < forecastCost || cached;
     $('buy-forecast').firstElementChild.lastChild.textContent = cached ? ' Forecast purchased' : ' Buy a forecast';
-    $('forecast-note').textContent = phase === 'won' ? 'Your network is all green. The round is complete.' : cached ? 'Paid once. You can review this tip until the next treatment.' : remaining === forecastCost ? 'This uses your last coin, leaving none for treatment.' : enabled && remaining - forecastCost < price ? `A forecast leaves too few coins for this ${price}-coin treatment.` : 'Optional: spend a coin to preview your selected move.';
+    $('forecast-note').textContent = cached ? 'Purchased for this target and strength. Moving the slider selects a different forecast.' : remaining === 1 ? 'A forecast uses your last coin, leaving none for treatment.' : 'Optional: spend 1 coin to preview this target and strength.';
     renderForecast();
   }
 
   function renderHistory() {
-    const list = $('history');
-    list.replaceChildren();
+    const list = $('history'); list.replaceChildren();
     if (!ledger.length) {
-      const empty = element('div', 'history-empty');
-      empty.append(element('span', 'history-empty-line'), document.createTextNode('Your first intervention starts the story.'));
-      list.append(empty);
-      return;
+      list.append(element('div', 'history-empty', 'Your first intervention starts the story.')); return;
     }
     ledger.forEach((entry, index) => {
       const row = element('div', `history-row${entry.undone ? ' undone-action' : ''}`);
       row.append(element('span', 'history-number', String(index + 1)));
       const description = element('div', 'history-description');
-      const actionLabel = entry.kind === 'undo' ? 'Undo' : entry.kind === 'forecast' ? 'Forecast purchased' : entry.type === 'node' ? continuous() ? 'Intensity reduced' : 'Switched off' : entry.type === 'edge' ? 'Connection removed' : entry.type === 'self' ? 'Self-feedback lowered' : 'Field shifted';
-      description.append(element('strong', '', `${entry.kind === 'wait' ? 'Watched time pass' : `${actionLabel} · ${targetName(entry.type, entry.target)}`}${entry.undone ? ' · undone' : ''}`));
-      if (entry.kind === 'undo') {
-        description.append(element('small', '', `${coinLabel(entry.cost)} · Reversed the last action. Earlier spending stays spent.`));
-        row.append(description, element('span', 'history-activity', 'Undo fee'));
-      } else if (entry.kind === 'forecast') {
-        description.append(element('small', '', `${coinLabel(entry.cost)} · A paid tip. The network did not advance.`));
-        row.append(description, element('span', 'history-forecast', `${percent(entry.forecast.projected)} predicted`));
-      } else if (continuous() && entry.finalState !== undefined) {
-        description.append(element('small', '', `${coinLabel(entry.cost)} · t = ${entry.beforeTime.toFixed(1)} → ${entry.finalTime.toFixed(1)} · average intensity ${percent(D.mean(entry.beforeState))} → ${percent(D.mean(entry.finalState))}`));
-        row.append(description, element('span', 'history-activity', `${D.N - D.activeCount(entry.finalState)} / 9 green`));
-      } else if (entry.finalState === undefined) {
-        description.append(element('small', '', `${coinLabel(entry.cost)} · Intervention applied; waiting for the network response.`));
-        row.append(description, element('span', 'history-activity', 'Responding…'));
-      } else {
-        const reactivated = entry.type === 'node' && M.isOn(entry.finalState, entry.target);
-        description.append(element('small', '', `${coinLabel(entry.cost)} · ${entry.sweepCounts.length ? `Sweep checks: ${entry.sweepCounts.join(' → ')} active` : 'All green immediately after the intervention'}${reactivated ? ' · Target reactivated' : ''}`));
-        row.append(description, element('span', 'history-activity', `${M.activeCount(entry.beforeState)} → ${M.activeCount(entry.finalState)} active`));
+      const label = entry.kind === 'undo' ? 'Undo' : entry.kind === 'forecast' ? 'Forecast' : entry.type === 'node' ? 'Intensity reduced' : entry.type === 'edge' ? 'Arrow weakened' : entry.type === 'self' ? 'Self-feedback reduced' : 'Baseline drive lowered';
+      description.append(element('strong', '', `${entry.kind === 'wait' ? 'Watched time pass' : `${label} · ${targetName(entry.type, entry.target)}`}${entry.undone ? ' · undone' : ''}`));
+      const strength = entry.magnitude === undefined ? '' : ` · ${magnitudeLabel(entry.type, entry.magnitude)}`;
+      let detail = `${coinLabel(entry.cost)}${strength}`, outcome = 'Responding…';
+      if (entry.kind === 'undo') { detail += ' · Earlier spending stays spent'; outcome = 'Undo fee'; }
+      else if (entry.kind === 'forecast') { detail += ' · Network and clock unchanged'; outcome = `${percent(entry.forecast.projected)} predicted`; }
+      else if (entry.finalState !== undefined) {
+        detail += ` · t = ${entry.beforeTime.toFixed(1)} → ${entry.finalTime.toFixed(1)} · average intensity ${percent(D.mean(entry.beforeState))} → ${percent(D.mean(entry.finalState))}`;
+        outcome = `${D.N - D.activeCount(entry.finalState)} / 9 green`;
       }
-      list.append(row);
+      description.append(element('small', '', detail));
+      row.append(description, element('span', 'history-activity', outcome)); list.append(row);
     });
   }
 
@@ -1273,26 +1144,24 @@
   }
 
   async function applyDynamicTreatment() {
-    const entry = { kind: 'treatment', type, target, cost: treatmentCost(type),
+    const amount = magnitudes[type];
+    const entry = { kind: 'treatment', type, target, magnitude: amount, cost: 1,
       before: captureDynamic(), beforeState: [...state], beforeTime: modelTime };
+    const beforeParameter = type === 'edge' ? model.edges[target].weight : type === 'self' ? model.self[target] : model.thresholds[target];
     ledger.push(entry); phase = 'busy'; responseProgress = 0;
-    state = D.intervene(model, state, type, target);
+    state = D.intervene(model, state, type, target, amount);
     if (type === 'node') entry.appliedLevel = state[target];
+    const description = type === 'node' ? `Intensity reduced from ${percent(entry.beforeState[target])} to ${percent(state[target])}. It can rise or fade when time resumes.` : type === 'edge' ? `Arrow strength: ${coefficient(beforeParameter)} → ${coefficient(model.edges[target].weight)}. Only the selected direction changed.` : type === 'self' ? `Self-feedback: ${coefficient(beforeParameter)} → ${coefficient(model.self[target])}. Current intensity stays unchanged.` : `Baseline drive β: ${coefficient(beforeParameter)} → ${coefficient(model.thresholds[target])}. Current intensity stays unchanged.`;
     treatmentVersion++; purchased.clear();
-    turnAnimation = { type, target, stage: 'applied', beforeLevel: entry.beforeState[target], appliedLevel: entry.appliedLevel };
-    setMessage(type === 'node' ? `Intensity was reduced from ${percent(entry.beforeState[target])} to ${percent(state[target])}. It is free to rise or fade when time resumes.` : type === 'edge' ? 'This arrow is removed. Its reverse direction, if present, stays in place.' : type === 'self' ? 'Self-feedback is now 0.10. The symptom’s current intensity is unchanged; weaker self-reinforcement acts as time passes.' : 'The baseline activation drive is lower. Watch the intensity change as time resumes.', `✓ ${targetName(type, target)} · ${coinLabel(entry.cost)} spent`);
+    turnAnimation = { type, target, stage: 'applied', beforeLevel: entry.beforeState[target], appliedLevel: entry.appliedLevel, description };
+    setMessage(description, `✓ ${targetName(type, target)} · ${magnitudeLabel(type, amount)} · 1 coin spent`);
     render();
-    const visibleTarget = $('network').querySelector(type === 'edge' ? '.edge-cut' : `[data-node="${target}"]`);
-    if (visibleTarget) {
-      const bounds = visibleTarget.getBoundingClientRect();
-      if (bounds.top < 24 || bounds.bottom > window.innerHeight - 24) visibleTarget.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'instant' : 'smooth' });
-    }
     await sleep(1600);
     await animateDynamic(entry, D.settings.responseTime);
   }
 
   async function watchTime() {
-    if (!continuous() || phase !== 'playing') return;
+    if (phase !== 'playing') return;
     const entry = { kind: 'wait', type: 'wait', target: null, cost: 0,
       before: captureDynamic(), beforeState: [...state], beforeTime: modelTime };
     ledger.push(entry); phase = 'busy'; responseProgress = 0;
@@ -1303,78 +1172,26 @@
   }
 
   async function applyTreatment() {
-    if (phase !== 'playing' || !validTarget() || coinsRemaining() < treatmentCost(type)) return;
-    if (continuous()) { await applyDynamicTreatment(); return; }
-    const entry = { kind: 'treatment', type, target, cost: treatmentCost(type), beforeState: state, sweepCounts: [] };
-    ledger.push(entry);
-    const label = targetName(type, target);
-    phase = 'busy';
-    const previousState = state;
-    state = M.intervene(model, state, type, target);
-    purchased.clear();
-    treatmentVersion++;
-    turnAnimation = { type, target, stage: 'applied' };
-    setMessage(type === 'node' ? 'The symptom is off. The network is paused briefly so you can see the effect of your move.' : type === 'edge' ? 'This direct connection is now removed. The network will respond next.' : 'Its activation field is now lower. The network will respond next.', type === 'node' ? `✓ ${label} switched off · ${coinLabel(entry.cost)} spent` : type === 'edge' ? `✓ Connection removed · ${coinLabel(entry.cost)} spent` : `✓ ${label}: field lowered · ${coinLabel(entry.cost)} spent`);
-    render(previousState, type === 'node' ? target : null);
-    const visibleTarget = $('network').querySelector(type === 'edge' ? '.edge-cut' : `[data-node="${target}"]`);
-    if (visibleTarget) {
-      const bounds = visibleTarget.getBoundingClientRect();
-      if (bounds.top < 24 || bounds.bottom > window.innerHeight - 24) {
-        visibleTarget.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'instant' : 'smooth' });
-      }
-    }
-    await sleep(1600);
-    for (let sweep = 0; sweep < 2 && !isWon(); sweep++) {
-      const before = state;
-      state = M.sampleSweep(model, state, random);
-      const active = M.activeCount(state);
-      entry.sweepCounts.push(active);
-      turnAnimation = { type, target, stage: 'response', sweep: sweep + 1 };
-      const cameBack = type === 'node' && M.isOn(state, target);
-      setMessage(cameBack ? 'Your switch-off worked. The symptom then reactivated under the influence of the network.' : `${active} symptoms are active. Your intervention has been applied; this is the network’s response.`, cameBack ? `↻ ${label} reactivated · response ${sweep + 1} of 2` : `Network responds · sweep ${sweep + 1} of 2`);
-      drawNetwork(before); renderStats(); renderSelection();
-      await sleep(950);
-    }
-    entry.finalState = state;
-    history.push(entry);
-    turnAnimation = null;
-    phase = isWon() ? 'won' : coinsSpent() >= budget ? 'exhausted' : 'playing';
-    const reactivated = entry.type === 'node' && M.isOn(state, entry.target);
-    setMessage(phase === 'won' ? 'All nine nodes are green together. You earned the Loop Breaker award!' : `${entry.sweepCounts.join(' → ')} active symptoms across the two sweep checks.${reactivated ? ' The switch-off registered; the feedback loop then turned the symptom back on.' : ' Choose your next move.'}`, phase === 'won' ? 'You broke the loop.' : reactivated ? `Move applied → ${label} reactivated` : 'Move applied · network response complete');
-    render();
+    if (phase !== 'playing' || !validTarget() || coinsRemaining() < 1) return;
+    await applyDynamicTreatment();
   }
 
   function buyForecast() {
     if (phase !== 'playing' || !validTarget() || coinsRemaining() < forecastCost || purchased.has(cacheKey())) return;
-    if (continuous()) {
-      const before = captureDynamic();
-      const forecast = D.forecast(model, state, type, target);
-      purchased.set(cacheKey(), forecast);
-      const entry = { kind: 'forecast', type, target, cost: forecastCost, forecast, before };
-      history.push(entry); ledger.push(entry);
-      if (coinsSpent() >= budget) phase = 'exhausted';
-      setMessage(`Estimated ${percent(forecast.projected)} all-green probability at t + ${D.settings.forecastTime}; expected average intensity ${percent(forecast.projectedMean)}. Based on ${forecast.paths} simulated paths. The clock and round’s random sequence have not advanced.`, 'Forecast purchased · 1 coin');
-      render();
-      return;
-    }
-    const baseline = M.forecast(model, state).healthyProbability;
-    const alteredModel = { edges: model.edges.map(e => ({ ...e })), thresholds: [...model.thresholds], fieldDoses: [...model.fieldDoses] };
-    const alteredState = M.intervene(alteredModel, state, type, target);
-    const projected = M.forecast(alteredModel, alteredState).healthyProbability;
-    const forecast = { baseline, projected };
+    const before = captureDynamic();
+    const forecast = D.forecast(model, state, type, target, D.settings.forecastPaths, magnitudes[type]);
     purchased.set(cacheKey(), forecast);
-    const entry = { kind: 'forecast', type, target, cost: forecastCost, forecast };
-    history.push(entry);
-    ledger.push(entry);
+    const entry = { kind: 'forecast', type, target, magnitude: magnitudes[type], cost: forecastCost, forecast, before };
+    history.push(entry); ledger.push(entry);
     if (coinsSpent() >= budget) phase = 'exhausted';
-    setMessage(`Forecast purchased for one coin. ${targetName(type, target)}: ${percent(projected)} chance of all nine nodes being green after six sweeps if you apply this intervention. The network has not advanced.`);
-    renderStats(); renderSelection(); renderHistory(); renderResult();
+    setMessage(`Estimated ${percent(forecast.projected)} all-green probability at t + ${D.settings.forecastTime}; expected average intensity ${percent(forecast.projectedMean)}. The clock and round’s random sequence have not advanced.`, 'Forecast purchased · 1 coin');
+    render();
   }
 
   function resetModel() {
-    model = M.createModel(); state = continuous() ? D.initialState() : M.SIZE - 1; random = M.randomGenerator(seed);
+    model = D.createModel(); state = D.initialState(); random = D.randomGenerator(seed);
     history = []; ledger = []; purchased = new Map(); treatmentVersion = 0; phase = 'playing'; turnAnimation = null;
-    modelTime = 0; timeTrace = continuous() ? [{ time: 0, mean: D.mean(state) }] : [];
+    modelTime = 0; timeTrace = [{ time: 0, mean: D.mean(state) }];
     animationPaused = false; responseProgress = 0;
   }
 
@@ -1387,41 +1204,15 @@
 
   function undo() {
     if (phase === 'busy' || !history.length || coinsRemaining() < undoCost) return;
-    if (continuous()) {
-      const removed = history.pop();
-      removed.undone = true;
-      ledger.push({ kind: 'undo', type: removed.type, target: removed.target, cost: undoCost });
-      const before = removed.before;
-      model = D.cloneModel(before.model); state = [...before.state]; random.restore(before.random);
-      modelTime = before.time; timeTrace = before.trace.map(sample => ({ ...sample }));
-      purchased = new Map(before.purchased); treatmentVersion = before.version;
-      responseProgress = 0; animationPaused = false; turnAnimation = null; target = null;
-      phase = coinsRemaining() <= 0 ? 'exhausted' : isWon() ? 'won' : 'playing';
-      setMessage('The last action, clock and random sequence are restored. Earlier spending stays spent.', 'Undo applied · 1 coin spent');
-      render(); return;
-    }
-    const removed = history[history.length - 1];
-    removed.undone = true;
-    const spending = ledger;
-    spending.push({ kind: 'undo', type: removed.type, target: removed.target, cost: undoCost });
-    const retained = history.slice(0, -1);
-    resetModel();
-    ledger = spending;
-    for (const entry of retained) {
-      if (entry.kind === 'forecast') {
-        purchased.set(`${treatmentVersion}:${entry.type}:${entry.target}`, entry.forecast);
-      } else {
-        state = M.intervene(model, state, entry.type, entry.target);
-        for (let i = 0; i < entry.sweepCounts.length; i++) {
-          state = M.sampleSweep(model, state, random);
-        }
-        treatmentVersion++; purchased.clear();
-      }
-      history.push(entry);
-    }
-    target = null;
-    phase = coinsSpent() >= budget ? 'exhausted' : 'playing';
-    setMessage('The last action was reversed and the network restored. Earlier spending stays spent.', 'Undo applied · 1 coin spent');
+    const removed = history.pop(); removed.undone = true;
+    ledger.push({ kind: 'undo', type: removed.type, target: removed.target, cost: undoCost });
+    const before = removed.before;
+    model = D.cloneModel(before.model); state = [...before.state]; random.restore(before.random);
+    modelTime = before.time; timeTrace = before.trace.map(sample => ({ ...sample }));
+    purchased = new Map(before.purchased); treatmentVersion = before.version;
+    responseProgress = 0; animationPaused = false; turnAnimation = null; target = null;
+    phase = coinsRemaining() <= 0 ? 'exhausted' : isWon() ? 'won' : 'playing';
+    setMessage('The last action, clock and random sequence are restored. Earlier spending stays spent.', 'Undo applied · 1 coin spent');
     render();
   }
 
@@ -1430,16 +1221,16 @@
     type = button.dataset.type; target = null;
     drawNetwork(); renderSelection();
   }));
-  document.querySelectorAll('[data-model]').forEach(button => button.addEventListener('click', () => {
-    if (phase === 'busy' || modelMode === button.dataset.model) return;
-    modelMode = button.dataset.model; M = continuous() ? D : I;
-    resetModel(); target = null; type = 'node';
-    setMessage(continuous() ? 'Choose a treatment, or Watch +10 to see how intensities evolve. The clock pauses between moves.' : 'A fresh Ising round. Choose an intervention, then its target.');
-    render();
+  document.querySelectorAll('[data-magnitude]').forEach(slider => slider.addEventListener('input', () => {
+    if (phase !== 'playing') return;
+    const actionType = slider.dataset.magnitude;
+    magnitudes[actionType] = Number(slider.value);
+    if (type !== actionType) { type = actionType; target = null; }
+    drawNetwork(); renderSelection();
   }));
   $('watch-time').addEventListener('click', watchTime);
   $('pause-time').addEventListener('click', () => {
-    if (!continuous() || phase !== 'busy' || turnAnimation?.stage !== 'response') return;
+    if (phase !== 'busy' || turnAnimation?.stage !== 'response') return;
     animationPaused = !animationPaused;
     renderStats(); renderSelection();
   });
@@ -1459,7 +1250,7 @@
   $('back-to-game').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   resetModel();
-  if (continuous()) setMessage('Choose a treatment, or Watch +10 to see how intensities evolve. The clock pauses between moves.');
+  setMessage('Choose a treatment, or Watch +10 to see how intensities evolve. The clock pauses between moves.');
   render();
 })();
 
