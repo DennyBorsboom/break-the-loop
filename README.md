@@ -1,10 +1,25 @@
-# Break the Loop: adjustable symptom dynamics
+# Break the Loop: four ways to explore symptom networks
 
 Experimental Kyuri-only version for *Getting to know your network theory: A simulation game*. Open `index.html` in a browser to play; the complete game is self-contained and works offline. This branch is `kyuri-sliders`. This local experiment has not replaced the public game.
 
-Start with nine depression symptoms at 92% intensity and six treatment coins. Get all nine to 10% or below together. The dynamics implement Park, Waldorp & Vasconcelos (2026), model with `f(s) = s`, matching causalnet’s built-in nonlinear update. The Ising engine and model selector have been removed.
+The opening menu offers four choices, using plain-language names:
 
-## Intervention sliders
+| Mode | Experience |
+| --- | --- |
+| Tutorial | Seven guided steps explain symptoms, arrows and the four treatments, with free demonstrations on the actual model. Each demonstration starts from the same initial conditions. |
+| Depression network | A simple ready-to-play game with fixed treatment strengths and six coins. No model editor, dose sliders, forecasts or numerical clock are shown. |
+| Change the depression network | Opens the editor on the depression model, then provides adjustable interventions during play. |
+| Build your own network | Opens the editor with one symptom and no connections. Add symptoms and arrows, then play with adjustable interventions. |
+
+The tutorial leads into a fresh Depression network game. **Choose another game** returns to the opening menu between moves. Starting a mode resets the round and its intervention settings, so experimental changes cannot leak into the standard game. The standard network is called **Depression network** in the main interface; scientific attribution remains in the references.
+
+The dynamics use the Park, Waldorp & Vasconcelos model with `f(s)=s`, matching causalnet’s built-in nonlinear update. The Ising engine is absent.
+
+## Fixed treatments in the standard game
+
+Each treatment costs one coin. Ease a symptom subtracts 25 percentage points with a 10% floor; reduce self-reinforcement halves the self coefficient; reduce ongoing pressure lowers baseline drive by 1.00; weaken a connection halves one directed edge weight. These fixed doses also power the tutorial. They are illustrative game choices, not estimates of clinical treatment effects. A verified five-coin winning path exists with the default random sequence.
+
+## Intervention sliders in the two editable modes
 
 Every intervention costs **one coin at every strength**. Select a card, adjust its slider, and choose a symptom or arrow. The target panel shows exact before-and-after values before purchase.
 
@@ -34,28 +49,52 @@ ds_i = s_i(1-s_i) [beta_i + alpha_ii*s_i
        + (1 + delta_i*s_i) sum_(j != i) alpha_ji*s_j] dt + sigma_i dW_i
 ```
 
-The 21 directed influences follow Appendix A4 (rows are sources, columns targets). Self-feedback starts at 0.30; boost is 9.50 (Table 3 base). Baseline β uses the normal-period values in Table 2. Numerical settings: reflected Euler–Maruyama, `dt = 0.02`, independent additive Gaussian noise `sigma = 0.10`, initial intensity `0.92`. These numerical settings, doses and rules are illustrative. No artificial decay or post-treatment clamping is imposed.
+In the depression preset, the 21 directed influences follow Appendix A4 (rows are sources, columns targets). Self-feedback starts at 0.30; boost is 9.50 (Table 3 base). Baseline β uses the normal-period values in Table 2. Numerical settings: reflected Euler–Maruyama, `dt = 0.02`, independent additive Gaussian noise `sigma = 0.10`, initial intensity `0.92`. These numerical settings, doses and rules are illustrative. No artificial decay or post-treatment clamping is imposed.
 
-## Dedicated models with causalnet: evaluation
+## Custom model builder
 
-[causalnet](https://github.com/KyuriP/causalnet) generates directed networks from a skeleton, constrains orientations, summarizes feedback topology, specifies per-node parameters and simulates weighted directed networks. Its source-to-target matrix convention matches this game. See [network generation](https://github.com/KyuriP/causalnet/blob/main/R/generate_directed_networks.R), [parameters](https://github.com/KyuriP/causalnet/blob/main/R/specify_parameters.R) and [simulation](https://github.com/KyuriP/causalnet/blob/main/R/simulate_dynamics.R).
+Choose **Change the depression network** or **Build your own network** on the opening menu. During those games, **Build or edit a model** reopens the editor. The editor runs offline and needs no R installation to build or play a model.
 
-**Matching equations:** the game and causalnet’s built-in `nonlinear` model both use `1 + delta * s`. A custom R update is unnecessary for this model. The total drift remains nonlinear because it also contains `s*(1-s)` and interactions between nodes. Matching the equations makes dedicated model transfer simpler; exported parameters still need an explicit equation identifier and numerical settings. The package also supports linear and arbitrary custom updates, which this browser engine does not implement. R and JavaScript RNGs differ: identical integer seeds do not imply identical noisy paths.
+1. Start from the three-symptom loop, the depression preset or the current model.
+2. Add symptoms, then select each one to edit its name, starting intensity, baseline drive, self-feedback, amplification and noise. Set noise to zero for a deterministic model.
+3. Choose **Draw arrows**, then click a source and its target. New arrows start at 0.20. Edit their weights in the connections table. Alternatively, use the From/To selectors to add or update an arrow. Each direction is separate. Negative weights inhibit the target and are shown in red with dashes. Self-feedback is set in the node settings.
+4. Choose **Play this model** to start a fresh round. The game adapts its diagram, counters, forecasts, history, restart and undo to the custom network. A model starting entirely in the green band starts won.
+5. Choose **Save model** to keep a portable JSON file; **Load model** reads it back. Closing the editor preserves its draft for this session. Reloading the page requires loading a saved file again.
 
-Recommended implementation:
+The supported browser model is explicitly identified as `causalnet-nonlinear`, using `f(s)=s`, reflected boundaries on [0,1] and integration step 0.02. Imports validate the schema, equation, unique IDs, names, node count, parameter ranges, edge endpoints and duplicate directions before replacing a draft. Removing a symptom also removes its connections. Model IDs remain stable when names change.
 
-1. Define or select a directed network in R and assign weights, baseline drives, self-feedback, amplification, noise and initial conditions. Enumeration is optional when directions are already known. Use small or constrained skeletons: enumeration grows exponentially, and the inspected implementation constructs the combinations before applying `max_networks` to the returned results.
-2. Export versioned JSON with stable node IDs/labels, matrix orientation, weights, parameter vectors, explicit equation choice, integration/boundary settings, intervention ranges and winning rule.
-3. Add a validated configuration loader, variable node count and automatic layout. The current engine and display assume nine specific symptoms. These import/layout features have **not** been implemented in this experiment.
-4. Check deterministic trajectories against causalnet, then compare distributions for noisy runs. Arbitrary R custom functions require a separate browser implementation or an R backend; data export alone cannot transfer their behavior.
+Supported ranges are: 1–12 symptoms; baseline drive β from −5 to 5; self-feedback from −2 to 2; amplification δ from 0 to 20; noise σ from 0 to 0.5; initial intensity from 0 to 1; directed weights from −2 to 2. Integration settings, the six-coin budget and the 10% green threshold are shared game settings. Imported models must use the supported nonlinear equation, rather than an arbitrary R custom function.
 
-**Evidence checked 2026-12-10:** `simulate_dynamics.R` blob `6512512bfc57073043e747559be6e98460525f4f`. The built-in `nonlinear` update with zero noise, the current weighted nine-node network and 1,000 steps (`dt=.02`, 20 time units) matched this JavaScript engine with maximum absolute error `4.31e-12`. No custom R update was used. A three-node skeleton generated eight one-direction-per-edge variants, and a weighted variant simulated successfully. The evaluation ran upstream R function sources directly; the full package was not installed. This establishes compatibility for the tested deterministic fixture, not every package configuration. The opening state still has reinforcing drift. A verified three-coin winning strategy is: lower Worthlessness’s baseline drive by 1.50, lower Low mood’s baseline drive by 1.50, then remove the Fatigue → Sleep problems arrow. Each move is followed by the normal response window.
+## Using the actual causalnet package
+
+**Export causalnet R** downloads a ready-to-run R script. It calls `get_sample_parameters()` and `simulate_dynamics()` from [causalnet](https://github.com/KyuriP/causalnet), using the selected node parameters and weighted directed adjacency matrix, then plots the trajectories. It uses the package default nonlinear equation; no custom update function is needed. R must have the package installed (`install.packages("causalnet")`). The interactive browser uses an independently implemented version of the same equation, not an embedded R session. Identical R/browser seeds do not give identical noisy paths because their random generators differ.
+
+Models created in R can also be loaded into the game:
+
+```r
+source("tools/export-causalnet.R")
+write_game_model(adj_matrix, params, S0,
+                 title = "My symptom theory",
+                 labels = c("Sleep", "Fatigue", "Worry"),
+                 file = "my-model.json")
+```
+
+This helper requires `jsonlite`. The matrix uses **rows as sources and columns as targets**; its diagonal must be zero because self-feedback is a separate parameter vector. If row/column names are supplied, they must agree in order. Named parameter vectors are reordered to the matrix's names. The JSON file can be opened through **Load model**. Networks selected from causalnet's orientation enumeration can be exported the same way after assigning weights and parameters. The editor itself uses explicit arrows rather than enumerating every possible orientation.
+
+For larger skeletons, constrain directions before enumerating: combinations grow exponentially, and the inspected package source constructs combinations before limiting returned results with `max_networks`.
+
+**Validation on 2026-12-10:** causalnet 0.1.0 was installed from upstream source into an isolated temporary R library, using `simulate_dynamics.R` blob `6512512bfc57073043e747559be6e98460525f4f`. An exported custom three-node model with a negative between-node weight, a negative self coefficient and zero noise matched the package over 2,000 steps with maximum absolute error `1.11e-14`. R export back to JSON preserved its names, topology, parameters and initial state to numerical precision. The depression preset also matched over 1,000 steps with error below `1e-10`. These deterministic checks do not imply identical noisy paths across random generators.
+
+In the editable mode, a verified three-coin strategy for the depression preset is: lower Worthlessness’s baseline drive by 1.50, lower Low mood’s baseline drive by 1.50, then remove the Fatigue → Sleep problems arrow, using the normal response window after each move.
 
 ## Source and verification
 
 - `source/index.template.html`: interface and learning guide.
 - `symptoms.js`: presentation labels and positions.
-- `dynamics.js`: continuous model, variable doses and forecasts.
+- `model-config.js`: model validation, layouts and causalnet R generation.
+- `builder.js`: the visual editor and portable model files.
+- `tools/export-causalnet.R`: export models defined in R back to the game.
+- `dynamics.js`: continuous model, variable node counts, doses and forecasts.
 - `game.js`: sliders, targets, timing, budget, history, undo and awards.
 - `style.css`: appearance and responsive layout.
 
@@ -64,19 +103,23 @@ Rebuild and run numerical checks:
 ```sh
 python3 scripts/build.py
 node tests/dynamics-model-checks.cjs
+node tests/model-builder-checks.cjs
 ```
 
 Browser checks require Playwright and a browser. They cover offline loading, sliders, previews, fixed costs, forecast cache separation, partial edges, repeated self-feedback reductions, field doses, undo/RNG restoration, an actual victory, mobile layout and keyboard controls:
 
 ```sh
 node tests/browser-checks.cjs
+node tests/builder-browser-checks.cjs
+node tests/menu-tutorial-checks.cjs
 # Optional: BROWSER_EXECUTABLE=/path/to/chromium-or-opera
 ```
 
-The R comparison accepts an installed causalnet package or an upstream source directory:
+The R comparisons use an installed causalnet package; the preset comparison also accepts an upstream source directory:
 
 ```sh
 node tests/causalnet-parity.cjs
+CHECK_CAUSALNET=1 node tests/model-builder-checks.cjs
 # Optional: CAUSALNET_SOURCE_DIR=/path/to/causalnet/R
 # Optional: RSCRIPT=/path/to/Rscript
 ```

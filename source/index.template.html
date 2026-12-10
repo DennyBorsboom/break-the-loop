@@ -9,7 +9,9 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script defer src="symptoms.js"></script>
+  <script defer src="model-config.js"></script>
   <script defer src="dynamics.js"></script>
+  <script defer src="builder.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -21,13 +23,26 @@
 
     <main>
       <section class="intro" aria-labelledby="page-title">
-        <div><div class="eyebrow"><span class="tiny-line"></span> NETWORK THEORY OF MENTAL DISORDERS</div><h1 id="page-title">Break the loop<span>.</span></h1><p>Nine symptoms. Six treatment coins. Find a path out of the feedback loop.</p></div>
-        <div class="round-label"><span class="round-marker">01</span><span>THE DEPRESSION NETWORK<small>A small model. A systems-level challenge.</small></span></div>
+        <div><div class="eyebrow"><span class="tiny-line"></span> NETWORK THEORY OF MENTAL DISORDERS</div><h1 id="page-title">Break the loop<span>.</span></h1><p id="game-intro">Nine symptoms. Six treatment coins. Find a path out of the feedback loop.</p></div>
+        <div class="round-label"><span class="round-marker">01</span><span><span id="game-model-title">THE DEPRESSION NETWORK</span><small>A small model. A systems-level challenge.</small></span></div>
       </section>
 
+      <section id="game-menu" class="game-menu" aria-labelledby="game-menu-title">
+        <h2 id="game-menu-title">How would you like to play?</h2>
+        <p>Explore how symptoms influence each other. Start with a ready-made network, or create one of your own.</p>
+        <div class="game-choices">
+          <button type="button" class="game-choice tutorial-choice" data-game="tutorial"><span class="choice-number">Start here</span><strong>Tutorial</strong><span>Learn how symptoms influence each other and try each kind of treatment.</span><span class="choice-link">Show me how <span aria-hidden="true">→</span></span></button>
+          <button type="button" class="game-choice" data-game="original"><span class="choice-number">01</span><strong>Depression network</strong><span>A ready-to-play game. Choose a treatment and see what happens.</span><span class="choice-link">Start playing <span aria-hidden="true">→</span></span></button>
+          <button type="button" class="game-choice" data-game="adapt"><span class="choice-number">02</span><strong>Change the depression network</strong><span>Adjust the symptoms, their connections and the treatment strengths.</span><span class="choice-link">Make changes <span aria-hidden="true">→</span></span></button>
+          <button type="button" class="game-choice" data-game="custom"><span class="choice-number">03</span><strong>Build your own network</strong><span>Choose your own symptoms and draw the connections between them.</span><span class="choice-link">Create a network <span aria-hidden="true">→</span></span></button>
+        </div>
+      </section>
+      <div id="game-area" hidden>
+      <div class="game-navigation"><button id="choose-game" type="button" class="text-button">← Choose another game</button><span id="current-game-label"></span></div>
       <section class="model-picker" aria-label="Underlying model">
         <div><span class="section-kicker">SYMPTOM DYNAMICS</span><p id="model-summary">Park, Waldorp &amp; Vasconcelos · Continuous symptom dynamics.</p></div>
-        <small>Choose the target and strength of each intervention.</small>
+        <small id="mode-instruction">Choose the target and strength of each intervention.</small>
+        <button id="open-builder" type="button" class="builder-open">Build or edit a model <span aria-hidden="true">↗</span></button>
       </section>
 
       <section class="metrics" aria-label="Round status">
@@ -52,6 +67,7 @@
             <p>Time pauses between moves. Watch +10 lets time pass without treatment or a coin charge. Units are model time, not days.</p>
           </div>
           <div class="network-stage"><svg id="network" viewBox="60 25 690 570" role="group" aria-label="Interactive depression symptom network"></svg><div id="continuous-key" class="graph-key continuous-key" hidden><span><i class="key-dot inactive-dot"></i>Green ≤ 10%</span><span class="intensity-scale" aria-hidden="true"></span><span><i class="key-dot active-dot"></i>High intensity</span></div></div>
+          <div class="simple-observation"><button id="simple-watch" class="text-button" type="button">Watch without treatment <span aria-hidden="true">▷</span></button><span>No coin needed</span></div>
           <div id="turn-message" class="turn-message" role="status" aria-live="polite"><span class="message-icon" aria-hidden="true">↳</span><span>Start by choosing an intervention, then select its target in the network.</span></div>
         </section>
 
@@ -83,11 +99,20 @@
           <div class="round-actions"><button id="undo" class="text-button" type="button" disabled>↶ Undo · 1 coin</button><button id="restart" class="text-button" type="button">↻ Restart round</button></div>
           <div id="result" class="result" role="status" hidden></div>
         </aside>
+        <aside id="tutorial-panel" class="tutorial-panel" aria-labelledby="tutorial-title" hidden>
+          <span id="tutorial-step-label" class="section-kicker"></span>
+          <h2 id="tutorial-title"></h2><p id="tutorial-copy"></p>
+          <button id="tutorial-demo" class="primary-button" type="button"></button>
+          <p id="tutorial-observation" class="tutorial-observation" role="status" aria-live="polite"></p>
+          <div class="tutorial-actions"><button id="tutorial-back" class="text-button" type="button">← Back</button><button id="tutorial-next" type="button">Next →</button></div>
+          <small>Take your time. There is no treatment budget in the tutorial.</small>
+        </aside>
       </div>
 
       <section class="history-panel" aria-labelledby="history-heading"><div class="history-header"><div><span class="section-kicker">THE PATH SO FAR</span><h2 id="history-heading">Every move changes the story.</h2></div><span id="move-count" class="history-count">0 moves</span></div><div id="history" class="history-list"><div class="history-empty"><span class="history-empty-line"></span>Your first intervention starts the story.</div></div></section>
 
       <footer><p>An interactive illustration of Denny Borsboom’s network theory.</p><button class="text-button learn-trigger" type="button">Model, rules &amp; references <span aria-hidden="true">↗</span></button></footer>
+      </div>
     </main>
   </div>
 
@@ -102,11 +127,34 @@
   </dialog>
 
   <dialog id="learn-dialog" aria-labelledby="learn-title"><div class="dialog-content"><div class="dialog-top"><span class="eyebrow">A SHORT FIELD GUIDE</span><button class="close-button" id="close-learn" type="button" aria-label="Close the learning guide">×</button></div><h2 id="learn-title">When symptoms form a system.</h2><p class="dialog-lead">A symptom can be both a consequence and a cause. Sleep problems can contribute to fatigue; fatigue can feed other difficulties. Strong feedback can keep a network active after its original trigger has gone.</p>
-    <div class="learning-grid"><section><span class="lesson-number">01</span><h3>Change a state</h3><p>Choose a reduction of 0–100 percentage points. A symptom’s intensity drops once, stopping at 10%. It remains free to rise or fade; its parameters stay the same.</p></section><section><span class="lesson-number">02</span><h3>Change a disposition</h3><p>Lower baseline drive β by 0–1.50, or reduce self-feedback by 0–100% of its current strength. Both parameter changes last for this round. They do not reset intensity.</p></section><section><span class="lesson-number">03</span><h3>Change a connection</h3><p>Weaken a selected arrow by 0–100% of its current strength. At 100% its weight becomes zero. Only that direction changes. Repeated percentage reductions act on the remaining weight.</p></section></div>
-    <section class="rules-section"><h3>Explore intervention strength</h3><p>Each intervention card has its own slider. The selected target shows the exact before-and-after values before you spend a coin. Zero strength cannot be purchased. For example, a 50% reduction changes an edge from 0.20 to 0.10; another 50% reduction changes it to 0.05.</p><p><strong>All interventions cost 1 coin at any strength</strong>, with six coins per round. This lets you explore a range of doses. These costs and slider ranges are game settings, not evidence that different interventions are equally powerful or equally costly in practice.</p><h3>What counts as a win?</h3><p>Get all nine intensities ≤ 10% at the same time to earn the Loop Breaker award. This green band is a game rule. Treatments are followed by up to 20 model-time units. Watch +10 lets time pass for free. Pause and Resume control playback. Time pauses between moves; units are dimensionless model time.</p><p>Forecasts cost 1 coin and estimate all-green probability <strong>at 40 model-time units</strong> using 256 simulated paths per scenario, also showing average intensity. A forecast is tied to its target and slider strength. Changing strength shows a different forecast; returning to a purchased setting is free until treatment or time advances. Zero successes is not proof of impossibility.</p><p>Undo costs an additional coin. It restores the last action, model, clock, forecasts and random sequence. Earlier spending stays spent. Restart reuses the same random sequence; slider settings are retained so you can compare strategies.</p></section>
-    <details><summary>The continuous-time model</summary><div class="model-details"><p>Park, Waldorp &amp; Vasconcelos (2026), model with f(s) = s, matching causalnet’s built-in nonlinear model:</p><div class="formula">dsᵢ = sᵢ(1 − sᵢ)[βᵢ + αᵢᵢsᵢ + (1 + δᵢsᵢ) Σⱼ≠ᵢ αⱼᵢsⱼ] dt + σᵢ dWᵢ</div><p>Directed influences follow Appendix A4. Self-feedback starts at αᵢᵢ = 0.30; δᵢ = 9.50 uses the base setting in Table 3. Baseline β uses Table 2’s normal-period values. Numerical integration uses reflected Euler–Maruyama with Δt = 0.02 and independent additive Gaussian noise.</p><p>The game starts at intensity 0.92 with σ = 0.10. These numerical settings, slider ranges and the green band are illustrative. No decay is imposed. Changes to states act once; changes to parameters last for the round.</p></div></details>
+    <div class="learning-grid"><section><span class="lesson-number">01</span><h3>Ease a symptom</h3><p id="guide-node-copy">Choose a reduction of 0–100 percentage points. A symptom’s intensity drops once, stopping at 10%. It remains free to rise or fade; its parameters stay the same.</p></section><section><span class="lesson-number">02</span><h3>Reduce ongoing pressure</h3><p id="guide-field-copy">Lower baseline drive β by 0–1.50, or reduce self-feedback by 0–100% of its current strength. Both parameter changes last for this round. They do not reset intensity.</p></section><section><span class="lesson-number">03</span><h3>Weaken a connection</h3><p id="guide-edge-copy">Weaken a selected arrow by 0–100% of its current strength. At 100% its weight becomes zero. Only that direction changes. Repeated percentage reductions act on the remaining weight.</p></section></div>
+    <section class="rules-section"><h3 id="guide-intervention-heading">Explore intervention strength</h3><p><span id="guide-intervention-copy">Each intervention card has its own slider. The selected target shows the before-and-after values before you spend a coin. Zero strength cannot be purchased.</span></p><p><strong>All interventions cost 1 coin at any strength</strong>, with six coins per round. This lets you explore a range of doses. These costs and slider ranges are game settings, not evidence that different interventions are equally powerful or equally costly in practice.</p><h3>What counts as a win?</h3><p>Get all symptom intensities ≤ 10% at the same time to earn the Loop Breaker award. This green band is a game rule. Treatments are followed by up to 20 model-time units. Watch +10 lets time pass for free. Pause and Resume control playback. Time pauses between moves; units are dimensionless model time.</p><p>Forecasts cost 1 coin and estimate all-green probability <strong>at 40 model-time units</strong> using 256 simulated paths per scenario, also showing average intensity. A forecast is tied to its target and slider strength. Changing strength shows a different forecast; returning to a purchased setting is free until treatment or time advances. Zero successes is not proof of impossibility.</p><p>Undo costs an additional coin. It restores the last action, model, clock, forecasts and random sequence. Earlier spending stays spent. Restart reuses the same random sequence; slider settings are retained so you can compare strategies.</p></section>
+    <details><summary>The continuous-time model</summary><div class="model-details"><p>Park, Waldorp &amp; Vasconcelos (2026), model with f(s) = s, matching causalnet’s built-in nonlinear model:</p><div class="formula">dsᵢ = sᵢ(1 − sᵢ)[βᵢ + αᵢᵢsᵢ + (1 + δᵢsᵢ) Σⱼ≠ᵢ αⱼᵢsⱼ] dt + σᵢ dWᵢ</div><p>In the depression preset, directed influences follow Appendix A4. Self-feedback starts at αᵢᵢ = 0.30; δᵢ = 9.50 uses the base setting in Table 3. Baseline β uses Table 2’s normal-period values. Numerical integration uses reflected Euler–Maruyama with Δt = 0.02 and independent additive Gaussian noise.</p><p>The depression preset starts at intensity 0.92 with σ = 0.10. Custom models use the settings chosen in the model builder. These numerical settings, slider ranges and the green band are illustrative. No decay is imposed. Changes to states act once; changes to parameters last for the round.</p></div></details>
     <section class="references"><h3>Ideas behind the game</h3><p>Park, Waldorp &amp; Vasconcelos (2026). <em>A Mechanistic Model of Symptom Dynamics: Implications for Statistical Network Analyses.</em> Multivariate Behavioral Research. <a href="https://doi.org/10.1080/00273171.2026.2710730">Article</a>.</p><p>Borsboom (2017). <em>A network theory of mental disorders.</em> World Psychiatry, 16, 5–13. <a href="https://doi.org/10.1002/wps.20375">Article</a>.</p></section>
     <button id="back-to-game" class="primary-button" type="button">Back to the network <span aria-hidden="true">↗</span></button>
   </div></dialog>
+
+  <dialog id="builder-dialog" class="builder-dialog" aria-labelledby="builder-heading">
+    <div class="builder-header"><div><span class="eyebrow">YOUR THEORY, YOUR NETWORK</span><h2 id="builder-heading">Build a model.</h2><p>Choose symptoms and their influences, then explore what your model does.</p></div><button id="close-builder" class="close-button" type="button" aria-label="Close model builder">×</button></div>
+    <div class="builder-body">
+      <label class="builder-model-name">Model name<input id="builder-title" type="text" maxlength="80"></label>
+      <div class="builder-toolbar"><button id="builder-starter" type="button">Three-symptom loop</button><button id="builder-default" type="button">Depression preset</button><button id="builder-current" type="button">Edit current model</button><span class="toolbar-space"></span><button id="builder-load" type="button">Load model</button><button id="builder-save" type="button">Save model</button><button id="builder-r" type="button">Export causalnet R</button><input id="builder-file" type="file" accept=".json,application/json" hidden></div>
+      <div class="builder-workspace">
+        <section class="builder-canvas" aria-labelledby="builder-graph-title"><div class="builder-canvas-heading"><div><h3 id="builder-graph-title">Symptoms &amp; connections</h3><span id="builder-count"></span></div><button id="builder-add-node" type="button">+ Add symptom</button></div><div class="builder-drawing-tools"><button id="builder-draw" type="button" aria-pressed="false">Draw arrows</button><span id="builder-connection-hint">Select a symptom to edit its settings.</span></div><svg id="builder-network" viewBox="0 -35 800 750" role="group" aria-label="Editable custom model network"></svg><p class="builder-legend"><span>→ Positive influence</span><span class="negative-key">⇢ Negative influence</span></p></section>
+        <section class="builder-node-settings" aria-labelledby="builder-node-title"><h3 id="builder-node-title">Symptom</h3><label>Symptom name<input id="builder-node-name" type="text" maxlength="50"></label><small>Stable ID: <span id="builder-node-id"></span></small>
+          <label>Starting intensity<input id="builder-initial" type="number" min="0" max="1" step=".01"><small>0 = absent, 1 = maximum. Green means ≤ 0.10.</small></label>
+          <label>Baseline drive β<input id="builder-beta" type="number" min="-5" max="5" step=".05"><small>Positive values push intensity up; negative values push it down.</small></label>
+          <label>Self-feedback α<input id="builder-alpha_self" type="number" min="-2" max="2" step=".05"><small>How strongly this symptom influences itself.</small></label>
+          <label>Amplification δ<input id="builder-delta" type="number" min="0" max="20" step=".1"><small>How incoming influences grow with symptom intensity.</small></label>
+          <label>Random variation σ<input id="builder-sigma" type="number" min="0" max=".5" step=".01"><small>Set to zero for a deterministic simulation.</small></label>
+          <button id="builder-remove-node" type="button" class="builder-remove">Remove symptom and its connections</button>
+        </section>
+      </div>
+      <section class="builder-connections" aria-labelledby="builder-connections-title"><h3 id="builder-connections-title">Directed connections</h3><p>Rows below describe source → target influences. Negative strengths represent inhibition. The reverse direction is a separate connection.</p><div class="builder-table-wrap"><table><thead><tr><th>From</th><th>To</th><th>Strength</th><th><span class="visually-hidden">Action</span></th></tr></thead><tbody id="builder-edges"></tbody></table></div><div class="builder-edge-form"><label>From<select id="builder-edge-source"></select></label><span aria-hidden="true">→</span><label>To<select id="builder-edge-target"></select></label><label>Strength<input id="builder-edge-weight" type="number" min="-2" max="2" step=".01" value=".2"></label><button id="builder-add-edge" type="button">Add / update connection</button></div></section>
+      <details class="builder-about"><summary>How this connects to causalnet</summary><p>The game implements causalnet’s built-in nonlinear model, with source → target weights and reflecting boundaries on [0, 1]. Export causalnet R creates a script that calls the package’s parameter and simulation functions. The editor runs in your browser; the exported script runs in R.</p><p>Save model creates a portable file you can reload here. Models defined in R can be exported using the accompanying write_game_model() helper. The game supports 1–12 symptoms and this nonlinear equation. Each intervention costs one coin.</p></details>
+    </div>
+    <div class="builder-bottom"><p id="builder-status" role="status" aria-live="polite"></p><button id="builder-play" class="primary-button" type="button">Play this model <span aria-hidden="true">→</span></button><small>Starts a fresh round. Closing the editor keeps your draft in this session.</small></div>
+  </dialog>
+
 </body>
 </html>

@@ -1,6 +1,6 @@
 {
   "title": "Break the Loop",
-  "subtitle": "Explore continuous symptom dynamics with adjustable intervention strengths.",
+  "subtitle": "Learn symptom networks, play the Depression network, adapt it or build your own.",
   "type": "PLAY_LEARN",
   "level": "upper_undergrad",
   "domain": [
@@ -29,15 +29,19 @@
     "continuous time",
     "bistability",
     "intervention magnitude",
-    "dose response"
+    "dose response",
+    "model builder",
+    "causalnet",
+    "custom networks"
   ],
   "learning_goals": [
     "Explain how reinforcing interactions between symptoms can sustain a high-activity network state.",
     "Distinguish a one-time symptom intervention from changes to an interaction or a node's activation field.",
-    "Explore how intervention magnitude, target and persistence change the response of a nonlinear symptom network."
+    "Explore how intervention magnitude, target and persistence change the response of a nonlinear symptom network.",
+    "Construct a dedicated directed symptom model, play its dynamics and export it to the causalnet R package."
   ],
   "creator": "Denny Borsboom",
   "institution": "University of Amsterdam",
   "license": "CC-BY-4.0",
-  "notes": "Kyuri-only experimental version. Park, Waldorp & Vasconcelos (2026), model with f(s)=s, matching causalnet\u2019s built-in nonlinear update. Four independent strength sliders: one-time node reduction 0\u20131 (floor 0.10), field decrement 0\u20131.5, self-feedback and directed edge reductions 0\u2013100% of current strength. Every intervention costs 1 coin; zero magnitude is disabled. Parameters last for the round. Six coins; forecasts and undo cost 1 each. Forecast cache includes strength. Reflected Euler\u2013Maruyama, dt=.02, sigma=.10, initial=.92, response=20, free watch=10, forecast=40 with 256 paths. Illustrative game settings."
+  "notes": "Kyuri-only experimental version. Park, Waldorp & Vasconcelos (2026), model with f(s)=s, matching causalnet\u2019s built-in nonlinear update. Four independent strength sliders: one-time node reduction 0\u20131 (floor 0.10), field decrement 0\u20131.5, self-feedback and directed edge reductions 0\u2013100% of current strength. Every intervention costs 1 coin; zero magnitude is disabled. Parameters last for the round. Six coins; forecasts and undo cost 1 each. Forecast cache includes strength. Reflected Euler\u2013Maruyama, dt=.02, sigma=.10, initial=.92, response=20, free watch=10, forecast=40 with 256 paths. Illustrative game settings. Includes a visual custom-model builder for 1\u201312 symptoms, signed directed weights, per-node parameters and initial states, versioned JSON save/load and R script export using the actual causalnet API. An R helper exports models back to JSON. Browser engine supports the built-in nonlinear f(s)=s equation; R is not embedded in the browser. Opening menu: Tutorial, Depression network, Change the depression network, Build your own network. Standard game uses fixed doses (node .25, self 50%, field 1.00, edge 50%), plain-language controls and no model editing, sliders, forecasts or numerical clock. The seven-step tutorial has free demonstrations and resets the model between steps. Editable modes retain all builder and dose controls."
 }

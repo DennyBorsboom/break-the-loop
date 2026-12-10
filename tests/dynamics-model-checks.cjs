@@ -85,6 +85,13 @@ for (const [type, target, magnitude] of [['field', 5, 1.5], ['field', 0, 1.5], [
   pathState = D.trajectory(pathModel, pathState, rng, 20, true).state;
 }
 assert.ok(D.isWon(pathState));
+const standardModel = D.createModel(), standardRng = D.randomGenerator();
+let standardState = D.initialState();
+for (const [type, target] of [['field', 5], ['field', 4], ['field', 0], ['edge', 10], ['field', 2]]) {
+  standardState = D.intervene(standardModel, standardState, type, target, D.standardInterventions[type]);
+  standardState = D.trajectory(standardModel, standardState, standardRng, 20, true).state;
+}
+assert.ok(D.isWon(standardState), 'The fixed-strength introductory game must be winnable within six coins.');
 const tip = D.forecast(model, state, 'field', 5, 32);
 assert.deepEqual(tip, D.forecast(model, state, 'field', 5, 32));
 assert.ok(tip.projectedMean < tip.baselineMean, 'A lasting field reduction changes the forecast.');

@@ -4,6 +4,7 @@
   // Park model with f(s) = s, matching causalnet's built-in nonlinear update.
   // Parameters: Table 2 (normal), Table 3 (base), and Appendix A4.
   // Matrix rows are SOURCES, columns TARGETS. Independent browser implementation.
+  const Config = typeof module !== 'undefined' && module.exports ? require('./model-config.js') : root.LoopModelConfig;
   const N = 9;
   const paperOrder = ['interest', 'mood', 'sleep', 'fatigue', 'appetite', 'worthlessness', 'concentration', 'psychomotor', 'death'];
   const gameOrder = ['mood', 'interest', 'sleep', 'fatigue', 'concentration', 'worthlessness', 'psychomotor', 'appetite', 'death'];
@@ -25,7 +26,14 @@
     greenLimit: .10, nodeReduction: .25, fieldDose: .25, responseTime: 20, watchTime: 10,
     forecastTime: 40, forecastPaths: 256 });
 
-  function createModel() {
+  function createModel(config) {
+    if (config) {
+      const clean = Config.validate(config), ids = clean.nodes.map(node => node.id);
+      return { title: clean.title, nodes: clean.nodes, initial: clean.nodes.map(node => node.initial),
+        edges: clean.edges.map(edge => ({ a: ids.indexOf(edge.source), b: ids.indexOf(edge.target), weight: edge.weight, removed: edge.weight === 0 })),
+        thresholds: clean.nodes.map(node => node.beta), fieldDoses: clean.nodes.map(() => 0),
+        self: clean.nodes.map(node => node.alpha_self), boost: clean.nodes.map(node => node.delta), noise: clean.nodes.map(node => node.sigma) };
+    }
     const edges = [];
     matrix.forEach((row, source) => row.forEach((weight, destination) => {
       if (weight) edges.push({ a: gameOrder.indexOf(paperOrder[source]),
@@ -36,22 +44,23 @@
       boost: Array(N).fill(9.50), noise: Array(N).fill(settings.noise) };
   }
   function cloneModel(model) {
-    return { edges: model.edges.map(edge => ({ ...edge })),
+    return { ...model, ...(model.nodes ? { nodes: model.nodes.map(node => ({ ...node })), initial: [...model.initial] } : {}),
+      edges: model.edges.map(edge => ({ ...edge })),
       thresholds: [...model.thresholds], fieldDoses: [...model.fieldDoses],
       self: [...model.self], boost: [...model.boost], noise: [...model.noise] };
   }
-  const initialState = () => Array(N).fill(settings.initialLevel);
+  const initialState = model => model?.initial ? [...model.initial] : Array(N).fill(settings.initialLevel);
   const isOn = (state, node) => state[node] > settings.greenLimit;
   const activeCount = state => state.filter(x => x > settings.greenLimit).length;
   const isWon = state => state.every(x => x <= settings.greenLimit);
-  const mean = state => state.reduce((sum, x) => sum + x, 0) / N;
+  const mean = state => state.reduce((sum, x) => sum + x, 0) / state.length;
   // Repeated folding also handles steps that cross more than one boundary.
   function reflect(value) {
     const folded = ((value % 2) + 2) % 2;
     return folded > 1 ? 2 - folded : folded;
   }
   function drift(model, state) {
-    const incoming = Array(N).fill(0);
+    const incoming = Array(state.length).fill(0);
     for (const edge of model.edges) if (!edge.removed) incoming[edge.b] += edge.weight * state[edge.a];
     return state.map((s, i) => s * (1 - s) *
       (model.thresholds[i] + model.self[i] * s + incoming[i] * (1 + model.boost[i] * s)));
@@ -73,21 +82,23 @@
   }
   function step(model, state, random, dt = settings.dt) {
     const change = drift(model, state);
-    const next = Array(N);
-    for (let i = 0; i < N; i += 2) {
+    const next = Array(state.length);
+    for (let i = 0; i < state.length; i += 2) {
       const radius = Math.sqrt(-2 * Math.log(Math.max(Number.MIN_VALUE, random())));
       const angle = 2 * Math.PI * random();
       next[i] = reflect(state[i] + change[i] * dt + model.noise[i] * Math.sqrt(dt) * radius * Math.cos(angle));
-      if (i + 1 < N) next[i + 1] = reflect(state[i + 1] + change[i + 1] * dt + model.noise[i + 1] * Math.sqrt(dt) * radius * Math.sin(angle));
+      if (i + 1 < state.length) next[i + 1] = reflect(state[i + 1] + change[i + 1] * dt + model.noise[i + 1] * Math.sqrt(dt) * radius * Math.sin(angle));
     }
     return next;
   }
   const interventionDefaults = Object.freeze({ node: .25, field: .25, self: .50, edge: .25 });
+  // Fixed doses for the introductory game and tutorial, verified playable.
+  const standardInterventions = Object.freeze({ node: .25, field: 1, self: .50, edge: .50 });
   function intervene(model, state, type, target, magnitude = interventionDefaults[type]) {
     if (!Object.hasOwn(interventionDefaults, type)) throw new Error('Unknown intervention type.');
     const limit = type === 'field' ? 1.5 : 1;
     if (!Number.isFinite(magnitude) || magnitude < 0 || magnitude > limit) throw new RangeError('Intervention magnitude is outside its supported range.');
-    const count = type === 'edge' ? model.edges.length : N;
+    const count = type === 'edge' ? model.edges.length : state.length;
     if (!Number.isInteger(target) || target < 0 || target >= count) throw new RangeError('Invalid intervention target.');
     const next = [...state];
     if (magnitude === 0) return next;
@@ -141,7 +152,7 @@
   }
   const api = { N, settings, paperOrder, gameOrder, matrix, beta, createModel,
     cloneModel, initialState, isOn, activeCount, isWon, mean, reflect, drift,
-    randomGenerator, step, interventionDefaults, intervene, trajectory, forecast };
+    randomGenerator, step, interventionDefaults, standardInterventions, intervene, trajectory, forecast };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LoopDynamics = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

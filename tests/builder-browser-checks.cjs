@@ -1,0 +1,117 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright');
+const C = require('../model-config.js');
+
+(async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'causalnet-editor-'));
+  const file = path.join(folder, 'game.html');
+  fs.copyFileSync(path.resolve(__dirname, '../index.html'), file);
+  const browser = await chromium.launch({ headless: true,
+    ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
+  const errors = [];
+  const p = await browser.newPage({ viewport: { width: 1440, height: 1100 }, reducedMotion: 'reduce', acceptDownloads: true });
+  p.on('pageerror', e => errors.push(e.message));
+  const levels = async () => JSON.parse(await p.locator('#network').getAttribute('data-state'));
+  const done = () => p.waitForFunction(() => !document.body.classList.contains('busy'));
+  async function download(button) {
+    const pending = p.waitForEvent('download'); await p.locator(button).click();
+    const d = await pending, target = path.join(folder, d.suggestedFilename());
+    await d.saveAs(target); return fs.readFileSync(target, 'utf8');
+  }
+  try {
+    await p.goto(pathToFileURL(file).href);
+    await p.locator('[data-game="adapt"]').click();
+    assert.equal(await p.locator('[data-builder-node]').count(), 9);
+    await p.locator('#builder-starter').click();
+    assert.equal(await p.locator('[data-builder-node]').count(), 3);
+    await p.locator('#builder-title').fill('My custom feedback model');
+    await p.locator('#builder-node-name').fill('Sleep problems');
+    await p.locator('#builder-beta').fill('');
+    assert.ok(await p.locator('#builder-play').isDisabled());
+    assert.match(await p.locator('#builder-status').innerText(), /beta must be a number/);
+    await p.locator('#builder-beta').fill('-1');
+    assert.ok(await p.locator('#builder-play').isEnabled());
+    await p.locator('#builder-add-node').click();
+    await p.locator('#builder-node-name').fill('A new symptom');
+    await p.locator('#builder-initial').fill('.75');
+    await p.locator('#builder-draw').click();
+    await p.locator('[data-builder-node="2"]').focus();
+    await p.locator('[data-builder-node="2"]').press('Enter');
+    await p.locator('[data-builder-node="3"]').focus();
+    await p.locator('[data-builder-node="3"]').press('Enter');
+    assert.equal(await p.locator('[data-builder-edge]').count(), 4);
+    await p.locator('[data-builder-edge="0"] input').fill('-.2');
+    const json = await download('#builder-save');
+    const config = C.validate(JSON.parse(json));
+    assert.equal(config.nodes.length, 4); assert.equal(config.edges.length, 4);
+    assert.equal(config.edges[0].weight, -.2); assert.equal(config.nodes[3].initial, .75);
+    assert.equal(config.nodes[3].label, 'A new symptom');
+    const r = await download('#builder-r');
+    assert.match(r, /library\(causalnet\)/); assert.match(r, /simulate_dynamics\(adj, params/);
+    assert.match(r, /model_type = "nonlinear"/); assert.match(r, /<- -0.2/);
+    await p.locator('#builder-file').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"schema":"wrong"}') });
+    await p.waitForFunction(() => document.querySelector('#builder-status').textContent.includes('Could not load'));
+    assert.equal(await p.locator('[data-builder-node]').count(), 4);
+    await p.locator('#builder-file').setInputFiles({ name: 'model.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+    await p.waitForFunction(() => document.querySelector('#builder-status').textContent.includes('Ready to play'));
+    await p.locator('#builder-dialog').screenshot({ path: path.join(folder, 'builder-desktop.png') });
+    await p.locator('#builder-play').click();
+    assert.equal(await p.locator('[data-node]').count(), 4);
+    assert.equal(await p.locator('[data-self-loop]').count(), 4);
+    assert.equal(await p.locator('.edge-negative').count(), 1);
+    assert.equal(await p.locator('.edge-negative').getAttribute('marker-end'), 'url(#negative-arrow)');
+    assert.deepEqual(await levels(), [.92, .92, .92, .75]);
+    assert.match(await p.locator('#active-count').innerText(), /4\s*\/\s*4/);
+    assert.equal(await p.locator('#game-model-title').innerText(), config.title);
+    assert.equal(await p.locator('.outlook-track').getAttribute('aria-valuemax'), '4');
+    await p.locator('.network-card').screenshot({ path: path.join(folder, 'custom-game.png') });
+    await p.locator('[data-node="0"]').focus(); await p.locator('[data-node="0"]').press('Enter');
+    await p.locator('#buy-forecast').click();
+    assert.match(await p.locator('#forecast-result').innerText(), /256 simulated paths/);
+    assert.equal((await levels()).length, 4);
+    await p.locator('#apply').click(); await done();
+    assert.match(await p.locator('#history').innerText(), /\/ 4 green/);
+    await p.locator('#undo').click();
+    assert.deepEqual(await levels(), [.92, .92, .92, .75]);
+    await p.locator('#restart').click();
+    assert.deepEqual(await levels(), [.92, .92, .92, .75]);
+    assert.equal(await p.locator('#game-model-title').innerText(), config.title);
+    await p.locator('#open-builder').click();
+    await p.locator('#builder-draw').click(); // Return to selecting nodes.
+    await p.locator('[data-builder-node="3"]').focus(); await p.locator('[data-builder-node="3"]').press('Enter');
+    await p.locator('#builder-remove-node').click();
+    const reduced = C.validate(JSON.parse(await download('#builder-save')));
+    assert.equal(reduced.nodes.length, 3);
+    assert.ok(reduced.edges.every(e => e.source !== config.nodes[3].id && e.target !== config.nodes[3].id));
+    await p.setViewportSize({ width: 390, height: 1000 });
+    await p.locator('#builder-starter').click();
+    assert.ok(await p.locator('#builder-dialog').evaluate(d => d.scrollWidth <= d.clientWidth));
+    await p.locator('#builder-dialog').screenshot({ path: path.join(folder, 'builder-mobile.png') });
+    // Load the largest allowed model, then reject a larger one without changing it.
+    const large = { ...reduced, nodes: Array.from({ length: 12 }, (_, i) => ({ ...reduced.nodes[0], id: `node_${i}`, label: `Symptom ${i + 1}` })), edges: [] };
+    await p.locator('#builder-file').setInputFiles({ name: 'large.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(large)) });
+    await p.waitForFunction(() => document.querySelectorAll('[data-builder-node]').length === 12);
+    assert.ok(await p.locator('#builder-add-node').isDisabled());
+    large.nodes.push({ ...large.nodes[0], id: 'node_12' });
+    await p.locator('#builder-file').setInputFiles({ name: 'too-large.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(large)) });
+    await p.waitForFunction(() => document.querySelector('#builder-status').textContent.includes('1–12'));
+    await p.waitForFunction(() => document.querySelectorAll('[data-builder-node]').length === 12);
+    // A one-node all-green model starts won, without carrying over old history.
+    const single = { ...reduced, title: 'One green symptom', nodes: [{ ...reduced.nodes[0], initial: .05 }], edges: [] };
+    await p.locator('#builder-file').setInputFiles({ name: 'single.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(single)) });
+    await p.waitForFunction(() => document.querySelectorAll('[data-builder-node]').length === 1);
+    await p.locator('#builder-play').click();
+    assert.deepEqual(await levels(), [.05]);
+    assert.ok(await p.locator('#victory-award').isVisible());
+    assert.equal(await p.locator('#history .history-row').count(), 0);
+    assert.match(await p.locator('#active-count').innerText(), /0\s*\/\s*1/);
+    assert.deepEqual(errors, []);
+    console.log('Builder browser checks passed: editing, keyboard arrow drawing, signed connections, JSON/R downloads, invalid imports, custom play/forecast/undo/restart, node deletion, size limits, single-node win and mobile layout.');
+    console.log('Screenshots: ' + folder);
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

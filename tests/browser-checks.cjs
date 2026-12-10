@@ -21,6 +21,8 @@ const { chromium } = require('playwright');
     p.on('pageerror', e => errors.push(e.message));
     p.on('request', r => { if (r.url() !== url) requests.push(r.url()); });
     await p.goto(url);
+    await p.locator('[data-game="adapt"]').click();
+    await p.locator('#close-builder').click();
     return p;
   }
   const levels = p => p.locator('#network').getAttribute('data-state').then(JSON.parse);
