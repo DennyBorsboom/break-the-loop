@@ -9,7 +9,7 @@ html = html.replace('<link rel="stylesheet" href="style.css">', f'<style>\n{css}
 icon = base64.b64encode((project / "assets/favicon.svg").read_bytes()).decode("ascii")
 html = html.replace('href="assets/favicon.svg"', f'href="data:image/svg+xml;base64,{icon}"')
 scripts = []
-for name in ['symptoms.js', 'model-config.js', 'dynamics.js', 'builder.js', 'game.js']:
+for name in ['symptoms.js', 'model-config.js', 'dynamics.js', 'field-visual.js', 'builder.js', 'game.js']:
     reference = f'  <script defer src="{name}"></script>\n'
     assert html.count(reference) == 1, f'Missing or duplicated script: {name}'
     html = html.replace(reference, '')

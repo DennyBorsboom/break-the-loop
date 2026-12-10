@@ -59,6 +59,14 @@
       path.append(svg('title', {}, `${a.name} → ${b.name}: ${edge.weight}`)); graph.append(path);
     });
     positions.forEach((node, i) => {
+      const value = draft.nodes[i].beta;
+      if (!Number.isFinite(value)) return;
+      graph.append(window.LoopFieldVisual.create({ x: node.x, y: node.y, value,
+        label: node.name, side: Math.cos(node.loopAngle) > .25 ? -1 : 1, radius: 35,
+        selected: selected === i, data: { 'data-builder-field': i },
+        onSelect: () => { selected = i; renderNode(); preview(); } }));
+    });
+    positions.forEach((node, i) => {
       const group = svg('g', { transform: `translate(${node.x},${node.y})`, tabindex: '0', role: 'button', 'data-builder-node': i, 'aria-label': node.name, 'aria-pressed': i === selected,
         class: `builder-node${i === selected ? ' selected' : ''}${connectFrom === i ? ' connection-source' : ''}` });
       group.append(svg('circle', { r: 32 }), svg('text', { y: 1, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'builder-node-index' }, String(i+1)));

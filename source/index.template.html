@@ -11,6 +11,7 @@
   <script defer src="symptoms.js"></script>
   <script defer src="model-config.js"></script>
   <script defer src="dynamics.js"></script>
+  <script defer src="field-visual.js"></script>
   <script defer src="builder.js"></script>
   <script defer src="game.js"></script>
 </head>
@@ -67,6 +68,7 @@
             <p>Time pauses between moves. Watch +10 lets time pass without treatment or a coin charge. Units are model time, not days.</p>
           </div>
           <div class="network-stage"><svg id="network" viewBox="60 25 690 570" role="group" aria-label="Interactive depression symptom network"></svg><div id="continuous-key" class="graph-key continuous-key" hidden><span><i class="key-dot inactive-dot"></i>Green ≤ 10%</span><span class="intensity-scale" aria-hidden="true"></span><span><i class="key-dot active-dot"></i>High intensity</span></div></div>
+          <p class="field-legend"><span class="field-legend-box" aria-hidden="true">↑ ↓</span> Outside influence: <span>↑ pushes activity up</span><span>↓ pushes activity down</span></p>
           <div class="simple-observation"><button id="simple-watch" class="text-button" type="button">Watch without treatment <span aria-hidden="true">▷</span></button><span>No coin needed</span></div>
           <div id="turn-message" class="turn-message" role="status" aria-live="polite"><span class="message-icon" aria-hidden="true">↳</span><span>Start by choosing an intervention, then select its target in the network.</span></div>
         </section>
@@ -140,10 +142,10 @@
       <label class="builder-model-name">Model name<input id="builder-title" type="text" maxlength="80"></label>
       <div class="builder-toolbar"><button id="builder-starter" type="button">Three-symptom loop</button><button id="builder-default" type="button">Depression preset</button><button id="builder-current" type="button">Edit current model</button><span class="toolbar-space"></span><button id="builder-load" type="button">Load model</button><button id="builder-save" type="button">Save model</button><button id="builder-r" type="button">Export causalnet R</button><input id="builder-file" type="file" accept=".json,application/json" hidden></div>
       <div class="builder-workspace">
-        <section class="builder-canvas" aria-labelledby="builder-graph-title"><div class="builder-canvas-heading"><div><h3 id="builder-graph-title">Symptoms &amp; connections</h3><span id="builder-count"></span></div><button id="builder-add-node" type="button">+ Add symptom</button></div><div class="builder-drawing-tools"><button id="builder-draw" type="button" aria-pressed="false">Draw arrows</button><span id="builder-connection-hint">Select a symptom to edit its settings.</span></div><svg id="builder-network" viewBox="0 -35 800 750" role="group" aria-label="Editable custom model network"></svg><p class="builder-legend"><span>→ Positive influence</span><span class="negative-key">⇢ Negative influence</span></p></section>
+        <section class="builder-canvas" aria-labelledby="builder-graph-title"><div class="builder-canvas-heading"><div><h3 id="builder-graph-title">Symptoms &amp; connections</h3><span id="builder-count"></span></div><button id="builder-add-node" type="button">+ Add symptom</button></div><div class="builder-drawing-tools"><button id="builder-draw" type="button" aria-pressed="false">Draw arrows</button><span id="builder-connection-hint">Select a symptom to edit its settings.</span></div><svg id="builder-network" viewBox="0 -35 800 750" role="group" aria-label="Editable custom model network"></svg><p class="builder-legend"><span>→ Positive influence</span><span class="negative-key">⇢ Negative influence</span><span>Boxes = outside influences</span></p></section>
         <section class="builder-node-settings" aria-labelledby="builder-node-title"><h3 id="builder-node-title">Symptom</h3><label>Symptom name<input id="builder-node-name" type="text" maxlength="50"></label><small>Stable ID: <span id="builder-node-id"></span></small>
           <label>Starting intensity<input id="builder-initial" type="number" min="0" max="1" step=".01"><small>0 = absent, 1 = maximum. Green means ≤ 0.10.</small></label>
-          <label>Baseline drive β<input id="builder-beta" type="number" min="-5" max="5" step=".05"><small>Positive values push intensity up; negative values push it down.</small></label>
+          <label>Outside influence β<input id="builder-beta" type="number" min="-5" max="5" step=".05"><small>Shown as a box beside the symptom. Positive values push activity up; negative values push it down.</small></label>
           <label>Self-feedback α<input id="builder-alpha_self" type="number" min="-2" max="2" step=".05"><small>How strongly this symptom influences itself.</small></label>
           <label>Amplification δ<input id="builder-delta" type="number" min="0" max="20" step=".1"><small>How incoming influences grow with symptom intensity.</small></label>
           <label>Random variation σ<input id="builder-sigma" type="number" min="0" max=".5" step=".01"><small>Set to zero for a deterministic simulation.</small></label>

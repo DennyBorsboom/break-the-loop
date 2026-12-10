@@ -194,6 +194,20 @@
       });
       svg.append(loops);
     }
+    const fields = svgElement('g', { 'aria-label': 'Outside influences on symptoms' });
+    const loopAngles = [-145, 0, -155, 165, -90, 0, 0, 180, 180];
+    presentation.symptoms.forEach((symptom, index) => {
+      const angle = activeConfig ? symptom.loopAngle : loopAngles[index] * Math.PI / 180;
+      const side = Math.cos(angle) > .25 ? -1 : 1;
+      fields.append(window.LoopFieldVisual.create({ x: symptom.x, y: symptom.y,
+        value: model.thresholds[index], label: symptom.short, side, simple: simple(),
+        selected: type === 'field' && target === index, changed: model.fieldDoses[index] > 0,
+        data: { 'data-field': index },
+        ...(gameMode === 'tutorial' ? {} : { onSelect: () => {
+          if (phase !== 'playing') return;
+          type = 'field'; target = index; drawNetwork(); renderSelection();
+        } }) }));
+    });
     const nodesGroup = svgElement('g', { 'aria-label': `${nodeCount()} symptoms` });
     presentation.symptoms.forEach((symptom, index) => {
       const on = D.isOn(state, index);
@@ -228,12 +242,6 @@
       const mini = svgElement('text', { y: activeConfig && symptom.short.length > 16 ? 78 : 63, class: 'node-mini', 'aria-hidden': 'true' });
       mini.textContent = on ? 'ACTIVE' : 'INACTIVE';
       node.append(mini);
-      if (model.fieldDoses[index]) {
-        node.append(svgElement('circle', { cx: 24, cy: -20, r: 10, class: 'field-marker' }));
-        const marker = svgElement('text', { x: 24, y: -20, class: 'field-marker-text', 'aria-hidden': 'true' });
-        marker.textContent = `↓${model.fieldDoses[index]}`;
-        node.append(marker);
-      }
       if (affected && (applied || turnAnimation.type === 'node')) {
         const callout = svgElement('g', { class: `action-callout${reactivated ? ' reactivation-callout' : ''}`, 'aria-hidden': 'true' });
         callout.append(svgElement('rect', { x: -75, y: -69, width: 150, height: 25, rx: 12.5 }));
@@ -245,7 +253,7 @@
       activateWithKeyboard(node, () => { if (type !== 'edge') selectTarget(index); });
       nodesGroup.append(node);
     });
-    svg.append(nodesGroup);
+    svg.append(nodesGroup, fields);
     updateDynamicVisuals();
   }
 
@@ -411,7 +419,7 @@
       detail = `${type === 'node' ? 'One-time state change' : 'Lasts for this round'} · 1 coin`;
     }
     if (simple()) {
-      description = !hasTarget ? type === 'edge' ? 'Select a connection between two symptoms.' : 'Select a symptom in the network.' : type === 'node' ? 'Ease this symptom once. Other symptoms can make it rise again.' : type === 'edge' ? 'Weaken this symptom’s influence on the other symptom for the rest of the round.' : type === 'self' ? 'Reduce how strongly this symptom keeps itself active.' : 'Reduce the ongoing pressure keeping this symptom active.';
+      description = !hasTarget ? type === 'edge' ? 'Select a connection between two symptoms.' : 'Select a symptom in the network.' : type === 'node' ? 'Ease this symptom once. Other symptoms can make it rise again.' : type === 'edge' ? 'Weaken this symptom’s influence on the other symptom for the rest of the round.' : type === 'self' ? 'Reduce how strongly this symptom keeps itself active.' : 'Lower this symptom’s outside influence. Upward influences become weaker; downward influences become stronger.';
       detail = hasTarget ? 'Standard treatment · 1 coin' : '';
     }
     if (phase === 'busy' && turnAnimation) {
@@ -712,7 +720,7 @@
     { title: 'Symptoms influence each other', copy: 'An arrow shows how one symptom can affect another. Several symptoms can keep one another active, even after the original trigger has gone.', action: 'watch', button: 'Watch the network', observation: 'Symptoms can remain active because of the influences in the network. Waiting alone may not be enough.' },
     { title: 'Ease a symptom', copy: 'This treatment lowers a symptom’s current intensity. It gives the symptom a push towards green, but does not change its connections. Try easing low mood.', action: 'node', target: 0, button: 'Ease low mood', observation: 'Low mood drops immediately. It can rise again because the rest of the network still affects it.' },
     { title: 'Reduce self-reinforcement', copy: 'A loop shows that a symptom can help keep itself active. This treatment weakens that influence. Its current intensity does not drop immediately.', action: 'self', target: 0, button: 'Weaken low mood’s loop', observation: 'The loop is now weaker. You changed how the symptom behaves, rather than setting its current intensity.' },
-    { title: 'Reduce ongoing pressure', copy: 'A symptom may also be driven by background influences. This treatment lowers that pressure for the rest of the round. Other symptoms can still affect it.', action: 'field', target: 0, button: 'Reduce pressure on low mood', observation: 'You changed the symptom’s tendency to stay active. Its response still depends on the network around it.' },
+    { title: 'Outside influences', copy: 'The small boxes show influences from outside the symptom network. An up arrow pushes activity up; a down arrow pushes it down. Here the arrows already point down. Treatment strengthens that calming influence.', action: 'field', target: 0, button: 'Lower low mood’s outside influence', observation: 'The highlighted box now has a stronger downward influence. The symptom was not reset: its response still depends on the network around it.' },
     { title: 'Weaken a connection', copy: 'You can reduce how strongly one symptom drives another. This treatment weakens one arrow for the rest of the round. Other arrows stay in place.', action: 'edge', target: 0, button: 'Weaken the highlighted connection', observation: 'The connection is weaker. The effect unfolds over time; the connected symptoms do not change instantly.' },
     { title: 'Ready to try?', copy: 'In the Depression network game you have six treatment coins. Choose a treatment, select where to apply it, and watch what happens. Every treatment costs one coin. You can try another strategy by starting a new round.' }
   ];

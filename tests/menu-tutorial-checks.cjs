@@ -74,6 +74,10 @@ const { chromium } = require('playwright');
       assert.match(await p.locator('#tutorial-step-label').innerText(), new RegExp(`STEP ${step} OF 7`));
       const before = await state(); await p.locator('#tutorial-demo').click();
       if (marker === 'self') assert.equal(await p.locator('[data-self-loop="0"]').getAttribute('data-weight'), '0.15');
+      if (marker === 'field') {
+        assert.ok(Math.abs(Number(await p.locator('[data-field="0"]').getAttribute('data-value')) - (-2.02)) < 1e-12);
+        assert.equal(await p.locator('[data-field="0"]').getAttribute('data-direction'), 'downward');
+      }
       if (marker === 'edge') assert.equal(Number(await p.locator('[data-connection="0:1"]').getAttribute('data-weight')), .165);
       await done();
       assert.ok((await p.locator('#tutorial-observation').innerText()).length > 20);

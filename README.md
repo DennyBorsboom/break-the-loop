@@ -15,6 +15,12 @@ The tutorial leads into a fresh Depression network game. **Choose another game**
 
 The dynamics use the Park, Waldorp & Vasconcelos model with `f(s)=s`, matching causalnet’s built-in nonlinear update. The Ising engine is absent.
 
+## Visible external fields
+
+Each symptom has a separate outside-influence box with an arrow into the symptom. The box represents its baseline external field β, not another symptom. An up arrow means an activating field, a down arrow means a suppressing field, and zero means no baseline field. In the simple game, direction arrows and a signed strength meter keep the display compact; editable games and the model builder also show the numeric value. Hover or keyboard focus provides an accessible description. Clicking a field box selects that symptom's field treatment; the tutorial demonstrates fields without making them interactive treatment controls.
+
+The meter is centred at zero and grows monotonically with absolute field magnitude on a compressed scale. Lowering a positive field weakens upward drive; lowering a negative field strengthens downward drive. The depression model starts with negative baseline fields, so it displays downward influences even before any treatment. A field treatment changes the box immediately without resetting the symptom's intensity. Changed boxes have a tinted background; undo restores the prior field value and display. The source boxes appear in the model editor and its live previews as well.
+
 ## Fixed treatments in the standard game
 
 Each treatment costs one coin. Ease a symptom subtracts 25 percentage points with a 10% floor; reduce self-reinforcement halves the self coefficient; reduce ongoing pressure lowers baseline drive by 1.00; weaken a connection halves one directed edge weight. These fixed doses also power the tutorial. They are illustrative game choices, not estimates of clinical treatment effects. A verified five-coin winning path exists with the default random sequence.
@@ -93,6 +99,7 @@ In the editable mode, a verified three-coin strategy for the depression preset i
 - `symptoms.js`: presentation labels and positions.
 - `model-config.js`: model validation, layouts and causalnet R generation.
 - `builder.js`: the visual editor and portable model files.
+- `field-visual.js`: the shared, signed external-field source boxes.
 - `tools/export-causalnet.R`: export models defined in R back to the game.
 - `dynamics.js`: continuous model, variable node counts, doses and forecasts.
 - `game.js`: sliders, targets, timing, budget, history, undo and awards.
@@ -112,6 +119,7 @@ Browser checks require Playwright and a browser. They cover offline loading, sli
 node tests/browser-checks.cjs
 node tests/builder-browser-checks.cjs
 node tests/menu-tutorial-checks.cjs
+node tests/field-browser-checks.cjs
 # Optional: BROWSER_EXECUTABLE=/path/to/chromium-or-opera
 ```
 

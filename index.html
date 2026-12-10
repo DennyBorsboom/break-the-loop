@@ -375,6 +375,9 @@
 @media(max-width:1100px) and (min-width:701px){.game-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.tutorial-game .play-layout{grid-template-columns:minmax(0,1fr) 300px}}
 @media(max-width:700px){.game-choices{grid-template-columns:1fr}.tutorial-game .play-layout{display:flex;flex-direction:column}.tutorial-game .network-card{width:100%;order:1}.tutorial-panel{order:0;width:100%;padding:20px}.tutorial-panel h2{font-size:23px}}
 
+/* External fields are separate signed sources, never symptom states. */
+.external-field{--field-colour:#7895a5;cursor:pointer}.external-field[role=img]{cursor:default}.external-field.field-upward{--field-colour:#bc735f}.external-field.field-neutral{--field-colour:#8d9787}.external-field-link{fill:none;stroke:var(--field-colour);stroke-width:1.6}.external-field-arrow,.external-field-meter{fill:var(--field-colour)}.external-field-box{fill:#fffefa;stroke:var(--field-colour);stroke-width:1.3}.external-field-value{font-family:var(--font);font-size:10px;font-weight:650;fill:var(--field-colour);text-anchor:middle;dominant-baseline:central;pointer-events:none}.original-game .external-field-value{font-size:17px}.external-field-zero{stroke:#c8d1c1;stroke-width:1;fill:none}.external-field.field-selected .external-field-box{stroke:#264f3c;stroke-width:2.6}.external-field.field-changed .external-field-box{fill:#eaf1e4}.external-field:focus-visible{outline:none}.external-field:focus-visible .external-field-box,.external-field:hover .external-field-box{stroke:#ba942f;stroke-width:2.6}.field-legend{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;padding:0 12px 12px;margin:0;font-size:10px;color:#667d65;position:relative}.field-legend-box{border:1px solid #8da3aa;border-radius:4px;padding:0 5px;color:#658899;background:#fffefa;font-size:12px}.builder-legend{flex-wrap:wrap}
+
 </style>
 </head>
 <body>
@@ -430,6 +433,7 @@
             <p>Time pauses between moves. Watch +10 lets time pass without treatment or a coin charge. Units are model time, not days.</p>
           </div>
           <div class="network-stage"><svg id="network" viewBox="60 25 690 570" role="group" aria-label="Interactive depression symptom network"></svg><div id="continuous-key" class="graph-key continuous-key" hidden><span><i class="key-dot inactive-dot"></i>Green ≤ 10%</span><span class="intensity-scale" aria-hidden="true"></span><span><i class="key-dot active-dot"></i>High intensity</span></div></div>
+          <p class="field-legend"><span class="field-legend-box" aria-hidden="true">↑ ↓</span> Outside influence: <span>↑ pushes activity up</span><span>↓ pushes activity down</span></p>
           <div class="simple-observation"><button id="simple-watch" class="text-button" type="button">Watch without treatment <span aria-hidden="true">▷</span></button><span>No coin needed</span></div>
           <div id="turn-message" class="turn-message" role="status" aria-live="polite"><span class="message-icon" aria-hidden="true">↳</span><span>Start by choosing an intervention, then select its target in the network.</span></div>
         </section>
@@ -503,10 +507,10 @@
       <label class="builder-model-name">Model name<input id="builder-title" type="text" maxlength="80"></label>
       <div class="builder-toolbar"><button id="builder-starter" type="button">Three-symptom loop</button><button id="builder-default" type="button">Depression preset</button><button id="builder-current" type="button">Edit current model</button><span class="toolbar-space"></span><button id="builder-load" type="button">Load model</button><button id="builder-save" type="button">Save model</button><button id="builder-r" type="button">Export causalnet R</button><input id="builder-file" type="file" accept=".json,application/json" hidden></div>
       <div class="builder-workspace">
-        <section class="builder-canvas" aria-labelledby="builder-graph-title"><div class="builder-canvas-heading"><div><h3 id="builder-graph-title">Symptoms &amp; connections</h3><span id="builder-count"></span></div><button id="builder-add-node" type="button">+ Add symptom</button></div><div class="builder-drawing-tools"><button id="builder-draw" type="button" aria-pressed="false">Draw arrows</button><span id="builder-connection-hint">Select a symptom to edit its settings.</span></div><svg id="builder-network" viewBox="0 -35 800 750" role="group" aria-label="Editable custom model network"></svg><p class="builder-legend"><span>→ Positive influence</span><span class="negative-key">⇢ Negative influence</span></p></section>
+        <section class="builder-canvas" aria-labelledby="builder-graph-title"><div class="builder-canvas-heading"><div><h3 id="builder-graph-title">Symptoms &amp; connections</h3><span id="builder-count"></span></div><button id="builder-add-node" type="button">+ Add symptom</button></div><div class="builder-drawing-tools"><button id="builder-draw" type="button" aria-pressed="false">Draw arrows</button><span id="builder-connection-hint">Select a symptom to edit its settings.</span></div><svg id="builder-network" viewBox="0 -35 800 750" role="group" aria-label="Editable custom model network"></svg><p class="builder-legend"><span>→ Positive influence</span><span class="negative-key">⇢ Negative influence</span><span>Boxes = outside influences</span></p></section>
         <section class="builder-node-settings" aria-labelledby="builder-node-title"><h3 id="builder-node-title">Symptom</h3><label>Symptom name<input id="builder-node-name" type="text" maxlength="50"></label><small>Stable ID: <span id="builder-node-id"></span></small>
           <label>Starting intensity<input id="builder-initial" type="number" min="0" max="1" step=".01"><small>0 = absent, 1 = maximum. Green means ≤ 0.10.</small></label>
-          <label>Baseline drive β<input id="builder-beta" type="number" min="-5" max="5" step=".05"><small>Positive values push intensity up; negative values push it down.</small></label>
+          <label>Outside influence β<input id="builder-beta" type="number" min="-5" max="5" step=".05"><small>Shown as a box beside the symptom. Positive values push activity up; negative values push it down.</small></label>
           <label>Self-feedback α<input id="builder-alpha_self" type="number" min="-2" max="2" step=".05"><small>How strongly this symptom influences itself.</small></label>
           <label>Amplification δ<input id="builder-delta" type="number" min="0" max="20" step=".1"><small>How incoming influences grow with symptom intensity.</small></label>
           <label>Random variation σ<input id="builder-sigma" type="number" min="0" max=".5" step=".01"><small>Set to zero for a deterministic simulation.</small></label>
@@ -788,6 +792,53 @@ window.LoopSymptoms = { symptoms: [
 <script>
 (function () {
   'use strict';
+  const ns = 'http://www.w3.org/2000/svg';
+  function svg(tag, attributes, text) {
+    const node = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  // A separate source box points into the symptom. The signed meter has a
+  // fixed centre at zero and a compressed magnitude scale, so large fields fit.
+  function create({ x, y, value, label, side = 1, radius = 29, simple = false,
+    selected = false, changed = false, onSelect, data = {} }) {
+    const direction = value > 0 ? 'upward' : value < 0 ? 'downward' : 'neutral';
+    const sign = value > 0 ? '+' : value < 0 ? '−' : '';
+    const number = `${sign}${Math.abs(value).toFixed(2)}`;
+    const group = svg('g', { transform: `translate(${x},${y})`,
+      class: `external-field field-${direction}${selected ? ' field-selected' : ''}${changed ? ' field-changed' : ''}`,
+      role: onSelect ? 'button' : 'img', ...(onSelect ? { tabindex: 0, 'aria-pressed': selected } : {}),
+      'aria-label': `Outside influence on ${label}: ${number}, ${direction}${changed ? ', lowered by treatment' : ''}${onSelect ? '. Select this outside influence.' : ''}`,
+      'data-value': value, 'data-direction': direction, ...data });
+    group.append(svg('title', {}, `Outside influence on ${label} · β = ${number} · ${value > 0 ? 'Pushes intensity up' : value < 0 ? 'Pushes intensity down' : 'No baseline push'}${changed ? ' · Lowered by treatment' : ''}`));
+    const end = radius;
+    group.append(svg('path', { d: `M${side*41},-8 L${side*end},-2`, class: 'external-field-link' }));
+    group.append(svg('path', { d: `M${side*end},-2 L${side*(end+7)},-7 L${side*(end+7)},1 Z`, class: 'external-field-arrow' }));
+    const box = svg('g', { transform: `translate(${side*64},-8)` });
+    box.append(svg('rect', { x: -23, y: -14, width: 46, height: 28, rx: 6, class: 'external-field-box' }));
+    box.append(svg('text', { x: 0, y: -2, class: 'external-field-value', 'aria-hidden': 'true' }, simple ? value > 0 ? '↑' : value < 0 ? '↓' : '0' : number));
+    box.append(svg('path', { d: 'M-17 7H17 M0 3V11', class: 'external-field-zero' }));
+    // Soft compression is strictly increasing: no treatment is hidden by a
+    // clipped meter. Sign is conveyed by position, colour and arrow/text.
+    const extent = Math.abs(value) / (1 + Math.abs(value)) * 17;
+    box.append(svg('rect', { x: value < 0 ? -extent : 0, y: 5, width: extent, height: 4, rx: 1, class: 'external-field-meter' }));
+    group.append(box);
+    if (onSelect) {
+      group.addEventListener('click', onSelect);
+      group.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(); }
+      });
+    }
+    return group;
+  }
+  window.LoopFieldVisual = { create };
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
   const C = window.LoopModelConfig;
   const $ = id => document.getElementById(id);
   const ns = 'http://www.w3.org/2000/svg';
@@ -845,6 +896,14 @@ window.LoopSymptoms = { symptoms: [
         fill: 'none', stroke: edge.weight < 0 ? '#b86c63' : '#587b8e', 'stroke-width': Math.min(7,1.5+Math.abs(edge.weight)*5), 'marker-end': `url(#${edge.weight < 0 ? 'builder-negative' : 'builder-arrow'})`,
         ...(edge.weight < 0 ? { 'stroke-dasharray': '7 5' } : {}) });
       path.append(svg('title', {}, `${a.name} → ${b.name}: ${edge.weight}`)); graph.append(path);
+    });
+    positions.forEach((node, i) => {
+      const value = draft.nodes[i].beta;
+      if (!Number.isFinite(value)) return;
+      graph.append(window.LoopFieldVisual.create({ x: node.x, y: node.y, value,
+        label: node.name, side: Math.cos(node.loopAngle) > .25 ? -1 : 1, radius: 35,
+        selected: selected === i, data: { 'data-builder-field': i },
+        onSelect: () => { selected = i; renderNode(); preview(); } }));
     });
     positions.forEach((node, i) => {
       const group = svg('g', { transform: `translate(${node.x},${node.y})`, tabindex: '0', role: 'button', 'data-builder-node': i, 'aria-label': node.name, 'aria-pressed': i === selected,
@@ -1197,6 +1256,20 @@ window.LoopSymptoms = { symptoms: [
       });
       svg.append(loops);
     }
+    const fields = svgElement('g', { 'aria-label': 'Outside influences on symptoms' });
+    const loopAngles = [-145, 0, -155, 165, -90, 0, 0, 180, 180];
+    presentation.symptoms.forEach((symptom, index) => {
+      const angle = activeConfig ? symptom.loopAngle : loopAngles[index] * Math.PI / 180;
+      const side = Math.cos(angle) > .25 ? -1 : 1;
+      fields.append(window.LoopFieldVisual.create({ x: symptom.x, y: symptom.y,
+        value: model.thresholds[index], label: symptom.short, side, simple: simple(),
+        selected: type === 'field' && target === index, changed: model.fieldDoses[index] > 0,
+        data: { 'data-field': index },
+        ...(gameMode === 'tutorial' ? {} : { onSelect: () => {
+          if (phase !== 'playing') return;
+          type = 'field'; target = index; drawNetwork(); renderSelection();
+        } }) }));
+    });
     const nodesGroup = svgElement('g', { 'aria-label': `${nodeCount()} symptoms` });
     presentation.symptoms.forEach((symptom, index) => {
       const on = D.isOn(state, index);
@@ -1231,12 +1304,6 @@ window.LoopSymptoms = { symptoms: [
       const mini = svgElement('text', { y: activeConfig && symptom.short.length > 16 ? 78 : 63, class: 'node-mini', 'aria-hidden': 'true' });
       mini.textContent = on ? 'ACTIVE' : 'INACTIVE';
       node.append(mini);
-      if (model.fieldDoses[index]) {
-        node.append(svgElement('circle', { cx: 24, cy: -20, r: 10, class: 'field-marker' }));
-        const marker = svgElement('text', { x: 24, y: -20, class: 'field-marker-text', 'aria-hidden': 'true' });
-        marker.textContent = `↓${model.fieldDoses[index]}`;
-        node.append(marker);
-      }
       if (affected && (applied || turnAnimation.type === 'node')) {
         const callout = svgElement('g', { class: `action-callout${reactivated ? ' reactivation-callout' : ''}`, 'aria-hidden': 'true' });
         callout.append(svgElement('rect', { x: -75, y: -69, width: 150, height: 25, rx: 12.5 }));
@@ -1248,7 +1315,7 @@ window.LoopSymptoms = { symptoms: [
       activateWithKeyboard(node, () => { if (type !== 'edge') selectTarget(index); });
       nodesGroup.append(node);
     });
-    svg.append(nodesGroup);
+    svg.append(nodesGroup, fields);
     updateDynamicVisuals();
   }
 
@@ -1414,7 +1481,7 @@ window.LoopSymptoms = { symptoms: [
       detail = `${type === 'node' ? 'One-time state change' : 'Lasts for this round'} · 1 coin`;
     }
     if (simple()) {
-      description = !hasTarget ? type === 'edge' ? 'Select a connection between two symptoms.' : 'Select a symptom in the network.' : type === 'node' ? 'Ease this symptom once. Other symptoms can make it rise again.' : type === 'edge' ? 'Weaken this symptom’s influence on the other symptom for the rest of the round.' : type === 'self' ? 'Reduce how strongly this symptom keeps itself active.' : 'Reduce the ongoing pressure keeping this symptom active.';
+      description = !hasTarget ? type === 'edge' ? 'Select a connection between two symptoms.' : 'Select a symptom in the network.' : type === 'node' ? 'Ease this symptom once. Other symptoms can make it rise again.' : type === 'edge' ? 'Weaken this symptom’s influence on the other symptom for the rest of the round.' : type === 'self' ? 'Reduce how strongly this symptom keeps itself active.' : 'Lower this symptom’s outside influence. Upward influences become weaker; downward influences become stronger.';
       detail = hasTarget ? 'Standard treatment · 1 coin' : '';
     }
     if (phase === 'busy' && turnAnimation) {
@@ -1715,7 +1782,7 @@ window.LoopSymptoms = { symptoms: [
     { title: 'Symptoms influence each other', copy: 'An arrow shows how one symptom can affect another. Several symptoms can keep one another active, even after the original trigger has gone.', action: 'watch', button: 'Watch the network', observation: 'Symptoms can remain active because of the influences in the network. Waiting alone may not be enough.' },
     { title: 'Ease a symptom', copy: 'This treatment lowers a symptom’s current intensity. It gives the symptom a push towards green, but does not change its connections. Try easing low mood.', action: 'node', target: 0, button: 'Ease low mood', observation: 'Low mood drops immediately. It can rise again because the rest of the network still affects it.' },
     { title: 'Reduce self-reinforcement', copy: 'A loop shows that a symptom can help keep itself active. This treatment weakens that influence. Its current intensity does not drop immediately.', action: 'self', target: 0, button: 'Weaken low mood’s loop', observation: 'The loop is now weaker. You changed how the symptom behaves, rather than setting its current intensity.' },
-    { title: 'Reduce ongoing pressure', copy: 'A symptom may also be driven by background influences. This treatment lowers that pressure for the rest of the round. Other symptoms can still affect it.', action: 'field', target: 0, button: 'Reduce pressure on low mood', observation: 'You changed the symptom’s tendency to stay active. Its response still depends on the network around it.' },
+    { title: 'Outside influences', copy: 'The small boxes show influences from outside the symptom network. An up arrow pushes activity up; a down arrow pushes it down. Here the arrows already point down. Treatment strengthens that calming influence.', action: 'field', target: 0, button: 'Lower low mood’s outside influence', observation: 'The highlighted box now has a stronger downward influence. The symptom was not reset: its response still depends on the network around it.' },
     { title: 'Weaken a connection', copy: 'You can reduce how strongly one symptom drives another. This treatment weakens one arrow for the rest of the round. Other arrows stay in place.', action: 'edge', target: 0, button: 'Weaken the highlighted connection', observation: 'The connection is weaker. The effect unfolds over time; the connected symptoms do not change instantly.' },
     { title: 'Ready to try?', copy: 'In the Depression network game you have six treatment coins. Choose a treatment, select where to apply it, and watch what happens. Every treatment costs one coin. You can try another strategy by starting a new round.' }
   ];
