@@ -1,6 +1,8 @@
 # Break the Loop: four ways to explore symptom networks
 
-Experimental Kyuri-only version for *Getting to know your network theory: A simulation game*. Open `index.html` in a browser to play; the complete game is self-contained and works offline. This branch is `kyuri-sliders`. This local experiment has not replaced the public game.
+[Play Break the Loop online](https://dennyborsboom.github.io/break-the-loop/).
+
+A simulation game for *Getting to know your network theory: A simulation game*. Choose the tutorial, play the Depression network, adapt it, or build a custom model compatible with causalnet. You can also download this repository and open `index.html` directly in a browser; the complete game is self-contained and works offline.
 
 The opening menu offers four choices, using plain-language names:
 
